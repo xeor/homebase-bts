@@ -148,6 +148,9 @@ class Bridge:
             except asyncio.IncompleteReadError:
                 log.info("stdin closed; browser gone")
                 return
+            except ValueError as exc:
+                log.warning("bad extension frame: %s", exc)
+                return
             if isinstance(msg, ProfileSnapshot):
                 await self._on_snapshot(msg)
                 continue

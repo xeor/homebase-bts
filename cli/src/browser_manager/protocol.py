@@ -117,6 +117,12 @@ Message = Annotated[
     Field(discriminator="type"),
 ]
 _adapter: TypeAdapter[Message] = TypeAdapter(Message)
+MAX_FRAME_BYTES = 8 * 1024 * 1024
+
+
+def _check_frame_length(length: int) -> None:
+    if length > MAX_FRAME_BYTES:
+        raise ValueError(f"native-messaging frame too large: {length} bytes")
 
 
 def read_message(stream: BinaryIO = sys.stdin.buffer) -> Message | None:
@@ -127,6 +133,7 @@ def read_message(stream: BinaryIO = sys.stdin.buffer) -> Message | None:
     if len(header) != 4:
         raise EOFError("truncated native-messaging length prefix")
     (length,) = struct.unpack("<I", header)
+    _check_frame_length(length)
     body = stream.read(length)
     if len(body) != length:
         raise EOFError("truncated native-messaging body")
@@ -154,6 +161,7 @@ async def read_frame(reader: asyncio.StreamReader) -> Message:
     """Read one frame from an asyncio stream. Raises IncompleteReadError on EOF."""
     header = await reader.readexactly(4)
     (length,) = struct.unpack("<I", header)
+    _check_frame_length(length)
     body = await reader.readexactly(length)
     return _adapter.validate_json(body)
 
@@ -178,6 +186,7 @@ def recv_frame(sock: socket.socket) -> Message | None:
     if header is None:
         return None
     (length,) = struct.unpack("<I", header)
+    _check_frame_length(length)
     body = _recv_exactly(sock, length)
     if body is None:
         return None

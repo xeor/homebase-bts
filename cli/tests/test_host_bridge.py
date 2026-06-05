@@ -1,9 +1,19 @@
 import asyncio
+import io
 import struct
+
+import pytest
 
 from browser_manager.models import Profile
 from browser_manager.nativehost import Bridge
-from browser_manager.protocol import EnsureProfile, EnsureResult, decode_frame, encode_frame
+from browser_manager.protocol import (
+    MAX_FRAME_BYTES,
+    EnsureProfile,
+    EnsureResult,
+    decode_frame,
+    encode_frame,
+    read_message,
+)
 
 
 class _FakeWriter:
@@ -65,3 +75,9 @@ def test_frame_round_trip():
     back = decode_frame(frame[4:])
     assert isinstance(back, EnsureResult)
     assert back.created_tabs == 3
+
+
+def test_read_message_rejects_oversized_frame():
+    stream = io.BytesIO(struct.pack("<I", MAX_FRAME_BYTES + 1))
+    with pytest.raises(ValueError, match="frame too large"):
+        read_message(stream)
