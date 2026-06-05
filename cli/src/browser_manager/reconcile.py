@@ -1,0 +1,140 @@
+"""Controller core: diff desired (Profile) vs actual (ProfileSnapshot).
+
+Pure planning — produces the resolved tab set and a summary. Backends execute
+the plan; this module performs no IO. See IDEA.md "Reconcile algorithm".
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from browser_manager.models import MatchPolicy, Profile
+from browser_manager.protocol import ProfileSnapshot, SnapshotTab
+from browser_manager.urlnorm import normalize
+
+
+@dataclass(frozen=True)
+class ResolvedTab:
+    """A desired tab mapped onto actual state."""
+
+    url: str
+    pinned: bool
+    profile_tab_id: str | None
+    existing_tab_id: int | None  # reused browser_tab_id, or None => create
+
+
+@dataclass
+class Plan:
+    group: str  # "new" | "existing"
+    group_title: str
+    focus: str
+    tabs: list[ResolvedTab] = field(default_factory=list)
+
+    @property
+    def created(self) -> int:
+        return sum(1 for t in self.tabs if t.existing_tab_id is None)
+
+    @property
+    def existing(self) -> int:
+        return sum(1 for t in self.tabs if t.existing_tab_id is not None)
+
+    @property
+    def moved(self) -> int:
+        return 0  # group-membership moves: modeled once snapshots carry groups
+
+    @property
+    def removed(self) -> int:
+        return 0  # delete_missing handling: later MVP
+
+
+@dataclass
+class ApplyResult:
+    """Outcome of an apply/dry-run, rendered uniformly across backends."""
+
+    browser: str
+    group: str  # "new" | "existing"
+    group_title: str
+    created: int
+    existing: int
+    moved: int
+    removed: int
+    focus: str
+    applied: bool
+
+    def render(self, title: str, *, source: Path | None = None) -> str:
+        mode = "applied" if self.applied else "dry-run"
+        return "\n".join(
+            [
+                title,
+                f"  browser: {self.browser} ({mode})",
+                f"  group:   {self.group} ({self.group_title})",
+                f"  tabs:    {self.existing} existing, {self.created} created, "
+                f"{self.moved} moved, {self.removed} removed",
+                f"  focus:   {self.focus}",
+                f"  file:    {source.name if source else '-'} (unchanged)",
+            ]
+        )
+
+
+def result_from_plan(profile: Profile, p: Plan, *, applied: bool) -> ApplyResult:
+    return ApplyResult(
+        browser=profile.browser.preferred.value,
+        group=p.group,
+        group_title=p.group_title,
+        created=p.created,
+        existing=p.existing,
+        moved=p.moved,
+        removed=p.removed,
+        focus=p.focus,
+        applied=applied,
+    )
+
+
+def _urls_match(desired: str, actual: str, policy: MatchPolicy) -> bool:
+    if policy is MatchPolicy.exact_url:
+        return desired == actual
+    # normalized-url, and (for now) id/title-url fall back to normalized matching
+    # until local state / titles are wired in.
+    return normalize(desired) == normalize(actual)
+
+
+def _find(
+    url: str, actual: list[SnapshotTab], policy: MatchPolicy, used: set[int]
+) -> SnapshotTab | None:
+    for tab in actual:
+        if tab.browser_tab_id in used:
+            continue
+        if _urls_match(url, tab.url, policy):
+            return tab
+    return None
+
+
+def plan(profile: Profile, snapshot: ProfileSnapshot | None) -> Plan:
+    """Resolve every desired tab against actual state.
+
+    snapshot is None when no managed group was found yet (must be created).
+    """
+    actual = snapshot.tabs if snapshot else []
+    group_title = profile.group.title or profile.title or profile.id
+    p = Plan(
+        group="existing" if snapshot else "new",
+        group_title=group_title,
+        focus=profile.group.focus,
+    )
+    used: set[int] = set()
+
+    for tab in profile.tabs:
+        match = _find(tab.url, actual, profile.sync.match, used)
+        existing_id = match.browser_tab_id if match else None
+        if match:
+            used.add(match.browser_tab_id)
+        p.tabs.append(
+            ResolvedTab(
+                url=tab.url,
+                pinned=tab.pinned,
+                profile_tab_id=tab.id,
+                existing_tab_id=existing_id,
+            )
+        )
+    return p

@@ -1,0 +1,192 @@
+# browser-manager
+
+Define browser tab-group profiles in files and apply them idempotently.
+
+The JSON file is **desired state**, the browser is **actual state**, and
+`browser-manager` reconciles the two — like a small Kubernetes controller for
+your tabs. Full design in [`IDEA.md`](IDEA.md).
+
+First target: Chrome on macOS. Vivaldi best-effort. More browsers/OSes later.
+
+## How it works
+
+```
+schema/      Profile + native-messaging JSON Schema (single source of truth)
+cli/         Python CLI + native messaging host (uv)
+extension/   MV3 browser extension (WXT + TypeScript)
+```
+
+The CLI owns all logic (validation, diff/merge, state, file IO). The extension
+only queries/mutates the browser and streams snapshots back — native tab groups
+require the extension API.
+
+## Usage
+
+A profile is a JSON file (see [`examples/vacation.json`](examples/vacation.json)):
+
+```json
+{
+  "schema": 1,
+  "id": "vacation",
+  "title": "Vacation",
+  "browser": { "preferred": "chrome", "strategy": "tab-group" },
+  "group": { "title": "Vacation", "color": "cyan", "focus": "first" },
+  "tabs": [
+    { "id": "maps", "url": "https://maps.google.com/" },
+    { "id": "flights", "url": "https://www.google.com/travel/flights" }
+  ],
+  "sync": { "mode": "two-way", "delete_missing": false, "adopt_existing": true }
+}
+```
+
+```bash
+browser-manager apply vacation.json     # reconcile browser to match the file
+browser-manager focus vacation.json     # focus existing group, create nothing
+browser-manager status vacation.json    # diff desired vs actual
+browser-manager export vacation.json    # write browser state back to the file
+browser-manager watch vacation.json     # keep file in sync with the browser
+
+browser-manager apply .                 # resolve a profile from the folder
+browser-manager doctor                  # check host/extension/permissions
+```
+
+Folder mode looks for, in order: `.browser-tabs.json`, `browser-tabs.json`,
+`.browser-manager.json`.
+
+Re-running is safe: existing tabs/groups are reused, never duplicated, and other
+tabs/windows are untouched. Tabs are never deleted from the file unless
+`sync.delete_missing` is `true`.
+
+### Backends
+
+`apply` (and friends) take `--backend`:
+
+- `--backend local` (default): a file-backed **simulator** at
+  `~/.config/browser-manager/sim-browser.json`. No Chrome. Real, idempotent
+  reconcile — good for testing the logic and the offline demo.
+- `--backend native`: the **real browser** via the extension and the native
+  messaging host (see below). Only works while the browser is running.
+
+```text
+$ browser-manager apply examples/vacation.json --backend local   # first run
+  tabs:    0 existing, 2 created, 0 moved, 0 removed
+$ browser-manager apply examples/vacation.json --backend local   # idempotent
+  tabs:    2 existing, 0 created, 0 moved, 0 removed
+```
+
+### Driving the real browser (native messaging)
+
+Architecture: the **host process is owned by the browser** (spawned when the
+extension connects) and listens on a unix socket. Ad-hoc CLI commands connect to
+that socket — no daemon you maintain. `apply` only works while the browser is up.
+
+`mise run ext:dev` does it all automatically:
+
+```bash
+mise run ext:dev    # 1. installs the native host manifest for the dev browser
+                    # 2. launches the dev browser with the extension + HMR
+mise run cli:run -- apply ../examples/vacation.json --backend native
+```
+
+Why it works automatically:
+- WXT launches with a **persistent dev profile** at `.dev-profile/` (gitignored),
+  not web-ext's throwaway temp profile. The browser resolves the
+  native-messaging host dir **relative to its user-data-dir**, so the manifest
+  goes into `.dev-profile/NativeMessagingHosts/` — nothing is written to your
+  machine's Chrome/Vivaldi dirs at all.
+- The unpacked extension ID is **derived from the WXT output path**, so
+  `install-dev` computes it (no copying from `chrome://extensions`).
+
+Notes:
+- Your daily browser is never touched — dev is fully self-contained under
+  `.dev-profile/`. Override the launched binary with `BM_DEV_BROWSER_BIN` if you
+  want a specific one.
+- `native-host install --browser <variant> --extension-id <id>` is the manual,
+  machine-level form (for a real, non-dev browser later). `native-host uninstall`
+  removes our manifest from machine variant dirs (cleanup). Neither shotguns.
+- If the socket is down (`doctor`), the browser launched before the manifest
+  existed — restart `mise run ext:dev`.
+
+> Status: MVP 1. `apply --backend native` creates/reuses the native tab group,
+> sets title/color/collapsed, and focuses it (idempotent). `--dry-run` is
+> `local`-only for now; `status`/`export`/`watch` and two-way sync follow the
+> MVP plan in [`IDEA.md`](IDEA.md). `doctor` tells you which piece is missing.
+
+Config, state, socket and logs live under `~/.config/browser-manager/`.
+
+## Development
+
+Tooling versions and tasks are managed with [mise](https://mise.jdx.dev/).
+`mise` provisions Python, Node and uv, and drives all build/dev/test tasks.
+
+```bash
+mise install        # provision python/node/uv pinned in mise.toml
+mise run setup      # install CLI + extension deps
+mise tasks ls       # list all tasks
+```
+
+| Task | What it does |
+|---|---|
+| `mise run setup` | Install everything (`cli:sync` + `ext:install`) |
+| `mise run dev` | Extension in Chrome with HMR |
+| `mise run build` | Production build |
+| `mise run lint` | Ruff + mypy + extension typecheck |
+| `mise run test` | All tests |
+| `mise run cli:sync` | `uv sync` in `cli/` |
+| `mise run cli:run -- <args>` | Run the CLI from the dev venv (no PATH install) |
+| `mise run cli:host` | Run the native messaging host from the dev venv |
+| `mise run cli:test:watch` | Re-run CLI tests on file change |
+| `mise run cli:fmt` | Auto-fix lint + format the CLI |
+| `mise run ext:dev` | `npm run dev` in `extension/` |
+| `mise run ext:build` | `npm run build` in `extension/` |
+
+The underlying tools work directly too (`cd cli && uv run ...`,
+`cd extension && npm run ...`) — `mise` just wraps them with pinned versions and
+dependency ordering.
+
+### Loading the extension for development
+
+```bash
+mise run ext:dev    # WXT launches Chrome with the dev build + HMR
+```
+
+For a manual load: `mise run ext:build`, then in Chrome →
+`chrome://extensions` → enable Developer mode → "Load unpacked" →
+`extension/.output/chrome-mv3/`. Copy the extension ID into
+`browser-manager native-host install --extension-id <ID>`.
+
+### Wire protocol
+
+`schema/*.json` is authoritative. Its Python mirror is
+`cli/src/browser_manager/protocol.py` and its TS mirror is
+`extension/src/protocol.ts`. Change all three in the same commit.
+
+## Testing
+
+```bash
+mise run test               # everything
+mise run cli:test           # CLI (pytest)
+mise run cli:test:watch     # CLI tests, re-run on change
+mise run lint               # ruff + mypy + tsc --noEmit
+```
+
+### Running the CLI during development
+
+The CLI is **not** installed in `PATH`. `cli:run` executes it from the dev venv
+(`cli/.venv`, populated by `uv sync`) via the `project.scripts` entry point.
+Pass arguments after `--`:
+
+```bash
+mise run cli:run -- --help
+mise run cli:run -- apply ../examples/vacation.json
+mise run cli:run -- doctor
+mise run cli:host                       # native messaging host (stdin/stdout)
+```
+
+Direct equivalents (inside `cli/`, same venv, still no PATH install):
+
+```bash
+cd cli && uv run browser-manager apply ../examples/vacation.json
+cd cli && uv run pytest -x --tb=short
+cd extension && npm run compile
+```

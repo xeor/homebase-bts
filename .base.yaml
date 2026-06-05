@@ -1,0 +1,5 @@
+log:
+  events:
+  - _event: creation
+    _ts: '2026-06-03T18:38:25+02:00'
+    kind: empty
