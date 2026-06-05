@@ -49,7 +49,7 @@ class NativeBackend:
         return sock
 
     def enable_sync(self, profile_id: str, file_path: str, group_title: str) -> None:
-        """Register persistent host-side two-way sync (fire-and-forget)."""
+        """Register persistent host-side two-way sync."""
         sock = self._connect()
         with sock:
             send_frame(
@@ -61,6 +61,13 @@ class NativeBackend:
                     file_path=file_path,
                 ),
             )
+            reply = recv_frame(sock)
+        if reply is None:
+            raise HostUnavailable("native host closed the connection unexpectedly")
+        if not isinstance(reply, EnsureResult):
+            raise HostUnavailable(f"unexpected reply from host: {reply.type}")
+        if not reply.ok:
+            raise HostUnavailable(reply.error or "sync registration failed")
 
     def _roundtrip(self, msg: Message) -> Message:
         sock = self._connect()

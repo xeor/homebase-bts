@@ -1,15 +1,19 @@
 import asyncio
 import io
+import json
 import struct
+from pathlib import Path
 
 import pytest
 
+from browser_manager import config
 from browser_manager.models import Profile
 from browser_manager.nativehost import Bridge
 from browser_manager.protocol import (
     MAX_FRAME_BYTES,
     EnsureProfile,
     EnsureResult,
+    WatchProfile,
     decode_frame,
     encode_frame,
     read_message,
@@ -29,6 +33,13 @@ class _FakeWriter:
 
     def close(self) -> None:
         self.closed = True
+
+
+def _decode_writer_msg(writer: _FakeWriter) -> EnsureResult:
+    (length,) = struct.unpack("<I", bytes(writer.buf[:4]))
+    msg = decode_frame(bytes(writer.buf[4 : 4 + length]))
+    assert isinstance(msg, EnsureResult)
+    return msg
 
 
 def _profile() -> Profile:
@@ -53,11 +64,37 @@ async def _roundtrip() -> EnsureResult:
     bridge._to_extension = fake_to_extension  # type: ignore[method-assign]
     await bridge.handle_cli(reader, writer)
 
-    (length,) = struct.unpack("<I", bytes(writer.buf[:4]))
-    reply = decode_frame(bytes(writer.buf[4 : 4 + length]))
-    assert isinstance(reply, EnsureResult)
+    reply = _decode_writer_msg(writer)
     assert writer.closed
     return reply
+
+
+def _profile_file(path: Path, profile_id: str = "vacation") -> None:
+    path.write_text(
+        json.dumps({"schema": 1, "id": profile_id, "tabs": [{"url": "https://maps.google.com/"}]}),
+        encoding="utf-8",
+    )
+
+
+async def _watch_roundtrip(profile_path: Path, profile_id: str = "vacation") -> EnsureResult:
+    bridge = Bridge()
+    reader = asyncio.StreamReader()
+    reader.feed_data(
+        encode_frame(
+            WatchProfile(
+                request_id="watch-1",
+                profile_id=profile_id,
+                group_title="Vacation",
+                file_path=str(profile_path),
+            )
+        )
+    )
+    reader.feed_eof()
+    writer = _FakeWriter()
+
+    bridge._to_extension = lambda _msg: None  # type: ignore[method-assign]
+    await bridge.handle_cli(reader, writer)
+    return _decode_writer_msg(writer)
 
 
 def test_bridge_forwards_request_and_routes_reply():
@@ -81,3 +118,26 @@ def test_read_message_rejects_oversized_frame():
     stream = io.BytesIO(struct.pack("<I", MAX_FRAME_BYTES + 1))
     with pytest.raises(ValueError, match="frame too large"):
         read_message(stream)
+
+
+def test_watch_registers_valid_sync_target(tmp_path, monkeypatch):
+    store = tmp_path / "sync.json"
+    monkeypatch.setattr(config, "sync_store", lambda: store)
+    profile_path = tmp_path / "profile.json"
+    _profile_file(profile_path)
+
+    reply = asyncio.run(_watch_roundtrip(profile_path))
+    assert reply.ok
+    assert json.loads(store.read_text(encoding="utf-8")) == {
+        "vacation": {"file_path": str(profile_path.resolve()), "group_title": "Vacation"}
+    }
+
+
+def test_watch_rejects_mismatched_sync_target(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "sync_store", lambda: tmp_path / "sync.json")
+    profile_path = tmp_path / "profile.json"
+    _profile_file(profile_path, profile_id="other")
+
+    reply = asyncio.run(_watch_roundtrip(profile_path))
+    assert not reply.ok
+    assert "profile id mismatch" in (reply.error or "")

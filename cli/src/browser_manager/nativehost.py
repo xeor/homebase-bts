@@ -21,6 +21,7 @@ import json
 import logging
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -65,7 +66,19 @@ class Bridge:
             log.exception("could not read sync store %s", store)
             return
         for pid, entry in data.items():
-            self.sync_targets[pid] = (Path(entry["file_path"]), entry["group_title"])
+            try:
+                self.sync_targets[pid] = _validate_sync_target(
+                    pid, entry["file_path"], entry["group_title"]
+                )
+            except (
+                KeyError,
+                TypeError,
+                ValueError,
+                OSError,
+                ValidationError,
+                json.JSONDecodeError,
+            ):
+                log.exception("invalid sync target profile=%s", pid)
 
     def _save_targets(self) -> None:
         data = {
@@ -73,7 +86,7 @@ class Bridge:
             for pid, (path, title) in self.sync_targets.items()
         }
         with contextlib.suppress(OSError):
-            config.sync_store().write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+            _write_json_atomic(config.sync_store(), data)
 
     def rearm(self) -> None:
         """Re-tell the extension to observe every persisted sync target."""
@@ -136,9 +149,28 @@ class Bridge:
 
         # Persistent sync target (fire-and-forget): host writes the file.
         if msg.file_path:
-            self.sync_targets[msg.profile_id] = (Path(msg.file_path), msg.group_title)
+            try:
+                target = _validate_sync_target(msg.profile_id, msg.file_path, msg.group_title)
+            except (OSError, ValidationError, json.JSONDecodeError, ValueError) as exc:
+                log.warning(
+                    "invalid sync target profile=%s file=%s: %s",
+                    msg.profile_id,
+                    msg.file_path,
+                    exc,
+                )
+                writer.write(
+                    encode_frame(EnsureResult(request_id=msg.request_id, ok=False, error=str(exc)))
+                )
+                with contextlib.suppress(ConnectionError):
+                    await writer.drain()
+                writer.close()
+                return
+            self.sync_targets[msg.profile_id] = target
             self._save_targets()
-            log.info("sync enabled profile=%s file=%s", msg.profile_id, msg.file_path)
+            writer.write(encode_frame(EnsureResult(request_id=msg.request_id, ok=True)))
+            with contextlib.suppress(ConnectionError):
+                await writer.drain()
+            log.info("sync enabled profile=%s file=%s", msg.profile_id, target[0])
         writer.close()
 
     async def read_extension(self, reader: asyncio.StreamReader) -> None:
@@ -202,6 +234,34 @@ def _setup_logging() -> None:
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
+
+
+def _validate_sync_target(profile_id: str, file_path: str, group_title: str) -> tuple[Path, str]:
+    path = Path(file_path).expanduser().resolve(strict=True)
+    if not path.is_file():
+        raise ValueError(f"sync target is not a file: {path}")
+    profile = profileio.load(path)
+    if profile.id != profile_id:
+        raise ValueError(f"sync target profile id mismatch: {profile.id!r} != {profile_id!r}")
+    if not group_title:
+        raise ValueError("sync target group title is empty")
+    return path, group_title
+
+
+def _write_json_atomic(path: Path, data: object) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    body = json.dumps(data, indent=2) + "\n"
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(body)
+            f.flush()
+            os.fsync(f.fileno())
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, path)
+    except OSError:
+        Path(tmp).unlink(missing_ok=True)
+        raise
 
 
 async def amain() -> None:
