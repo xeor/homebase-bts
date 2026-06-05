@@ -1,4 +1,4 @@
-import { loadBinding } from "./binding";
+import { loadBinding, loadGroupBinding, saveGroupBinding } from "./binding";
 import { ensureConnected, postToHost } from "./native";
 import type { ProfileSnapshot, SnapshotTab } from "./protocol";
 
@@ -28,7 +28,10 @@ async function setWatched(watched: Watched): Promise<void> {
 
 export async function addWatch(profileId: string, title: string): Promise<void> {
   const watched = await getWatched();
-  watched[profileId] = { title, groupId: watched[profileId]?.groupId };
+  watched[profileId] = {
+    title,
+    groupId: watched[profileId]?.groupId ?? (await loadGroupBinding(profileId)),
+  };
   await setWatched(watched);
   console.info("[browser-manager] watching", profileId, title);
   scheduleSnapshot();
@@ -97,5 +100,6 @@ async function snapshotProfile(profileId: string, info: WatchInfo): Promise<numb
     tabs: snapTabs,
   };
   postToHost(snapshot);
+  await saveGroupBinding(profileId, group.id);
   return group.id;
 }

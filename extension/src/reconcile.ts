@@ -1,4 +1,10 @@
-import { loadBinding, saveBinding, type Binding } from "./binding";
+import {
+  loadBinding,
+  loadGroupBinding,
+  saveBinding,
+  saveGroupBinding,
+  type Binding,
+} from "./binding";
 import type { EnsureProfile, EnsureResult, FocusProfile } from "./protocol";
 import { sameUrl } from "./urlnorm";
 
@@ -13,7 +19,7 @@ export async function ensure(req: EnsureProfile): Promise<EnsureResult> {
   const win = await chrome.windows.getCurrent();
   const windowId = win.id!;
 
-  let group = (await chrome.tabGroups.query({ title: groupTitle, windowId }))[0];
+  let group = await resolveGroup(profile.id, groupTitle, windowId);
   let groupCreated = false;
   let created = 0;
   let existing = 0;
@@ -68,6 +74,7 @@ export async function ensure(req: EnsureProfile): Promise<EnsureResult> {
       ...(profile.group?.color ? { color: profile.group.color as chrome.tabGroups.ColorEnum } : {}),
       ...(profile.group?.collapsed != null ? { collapsed: profile.group.collapsed } : {}),
     });
+    await saveGroupBinding(profile.id, group.id);
   }
 
   const focused = group ? await focusGroup(group.id, profile.group?.focus, nextBinding) : false;
@@ -122,7 +129,7 @@ function pickFocusTarget(
 
 export async function focus(req: FocusProfile): Promise<EnsureResult> {
   const win = await chrome.windows.getCurrent();
-  const group = (await chrome.tabGroups.query({ title: req.group_title, windowId: win.id! }))[0];
+  const group = await resolveGroup(req.profile_id, req.group_title, win.id!);
   if (!group) {
     return {
       type: "ensure_result",
@@ -134,4 +141,21 @@ export async function focus(req: FocusProfile): Promise<EnsureResult> {
   const binding = await loadBinding(req.profile_id);
   const focused = await focusGroup(group.id, req.focus, binding);
   return { type: "ensure_result", request_id: req.request_id, ok: true, focused };
+}
+
+async function resolveGroup(
+  profileId: string,
+  title: string,
+  windowId: number,
+): Promise<chrome.tabGroups.TabGroup | undefined> {
+  const boundGroupId = await loadGroupBinding(profileId);
+  if (boundGroupId !== undefined) {
+    try {
+      const group = await chrome.tabGroups.get(boundGroupId);
+      if (group.title === title) return group;
+    } catch {
+      // Session-local ids disappear when Chrome recycles the group.
+    }
+  }
+  return (await chrome.tabGroups.query({ title, windowId }))[0];
 }

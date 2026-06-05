@@ -6,8 +6,10 @@
 // this is the host's state DB; this is the pragmatic in-extension version.
 
 const KEY = "bm:bindings";
+const GROUP_KEY = "bm:groups";
 
 type Stored = Record<string, Record<string, string>>; // profileId -> (tabId -> url)
+type GroupStored = Record<string, number>; // profileId -> groupId
 
 export type Binding = Record<number, string>;
 
@@ -25,4 +27,16 @@ export async function saveBinding(profileId: string, binding: Binding): Promise<
   for (const [tabId, url] of Object.entries(binding)) stored[String(tabId)] = url;
   all[profileId] = stored;
   await chrome.storage.session.set({ [KEY]: all });
+}
+
+export async function loadGroupBinding(profileId: string): Promise<number | undefined> {
+  const all = (await chrome.storage.session.get(GROUP_KEY))[GROUP_KEY] as GroupStored | undefined;
+  return all?.[profileId];
+}
+
+export async function saveGroupBinding(profileId: string, groupId: number): Promise<void> {
+  const all =
+    ((await chrome.storage.session.get(GROUP_KEY))[GROUP_KEY] as GroupStored | undefined) ?? {};
+  all[profileId] = groupId;
+  await chrome.storage.session.set({ [GROUP_KEY]: all });
 }
