@@ -10,6 +10,8 @@ Drop-in target: swap for ExtensionBackend once native messaging is wired.
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 from pathlib import Path
 from typing import Any, cast
 
@@ -42,7 +44,19 @@ class LocalBackend:
 
     def _write(self, data: _Store) -> None:
         self.store.parent.mkdir(parents=True, exist_ok=True)
-        self.store.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        body = json.dumps(data, indent=2) + "\n"
+        fd, tmp = tempfile.mkstemp(
+            dir=self.store.parent, prefix=f".{self.store.name}.", suffix=".tmp"
+        )
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(body)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, self.store)
+        except OSError:
+            Path(tmp).unlink(missing_ok=True)
+            raise
 
     def snapshot(self, profile_id: str) -> ProfileSnapshot | None:
         entry = self._read().get(profile_id)
