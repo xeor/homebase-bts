@@ -1,3 +1,4 @@
+import { browser, type Browser } from "wxt/browser";
 import {
   loadBinding,
   loadGroupBinding,
@@ -16,7 +17,7 @@ export async function ensure(req: EnsureProfile): Promise<EnsureResult> {
   const { profile } = req;
   const groupTitle = profile.group?.title ?? profile.title ?? profile.id;
 
-  const win = await chrome.windows.getCurrent();
+  const win = await browser.windows.getCurrent();
   const windowId = win.id!;
 
   let group = await resolveGroup(profile.id, groupTitle, windowId);
@@ -24,7 +25,7 @@ export async function ensure(req: EnsureProfile): Promise<EnsureResult> {
   let created = 0;
   let existing = 0;
 
-  const groupTabs = group ? await chrome.tabs.query({ groupId: group.id }) : [];
+  const groupTabs = group ? await browser.tabs.query({ groupId: group.id }) : [];
   const binding = await loadBinding(profile.id);
   const claimed = new Set<number>();
   const nextBinding: Binding = {};
@@ -32,7 +33,7 @@ export async function ensure(req: EnsureProfile): Promise<EnsureResult> {
 
   // A tab matches a desired URL if its current URL matches, OR if it was opened
   // for that desired URL earlier (recorded binding) — surviving redirects.
-  const matches = (t: chrome.tabs.Tab, desiredUrl: string): boolean => {
+  const matches = (t: Browser.tabs.Tab, desiredUrl: string): boolean => {
     if (t.id == null) return false;
     const recorded = binding[t.id];
     if (recorded !== undefined && sameUrl(recorded, desiredUrl)) return true;
@@ -47,7 +48,7 @@ export async function ensure(req: EnsureProfile): Promise<EnsureResult> {
       existing++;
       continue;
     }
-    const tab = await chrome.tabs.create({ url: desired.url, active: false, windowId });
+    const tab = await browser.tabs.create({ url: desired.url, active: false, windowId });
     if (tab.id != null) {
       newTabIds.push(tab.id);
       claimed.add(tab.id);
@@ -59,19 +60,22 @@ export async function ensure(req: EnsureProfile): Promise<EnsureResult> {
   await saveBinding(profile.id, nextBinding);
 
   if (newTabIds.length > 0) {
+    const tabIds = newTabIds as [number, ...number[]];
     if (group) {
-      await chrome.tabs.group({ tabIds: newTabIds, groupId: group.id });
+      await browser.tabs.group({ tabIds, groupId: group.id });
     } else {
-      const groupId = await chrome.tabs.group({ tabIds: newTabIds, createProperties: { windowId } });
-      group = await chrome.tabGroups.get(groupId);
+      const groupId = await browser.tabs.group({ tabIds, createProperties: { windowId } });
+      group = await browser.tabGroups.get(groupId);
       groupCreated = true;
     }
   }
 
   if (group) {
-    await chrome.tabGroups.update(group.id, {
+    await browser.tabGroups.update(group.id, {
       title: groupTitle,
-      ...(profile.group?.color ? { color: profile.group.color as chrome.tabGroups.ColorEnum } : {}),
+      ...(profile.group?.color
+        ? { color: profile.group.color as Browser.tabGroups.UpdateProperties["color"] }
+        : {}),
       ...(profile.group?.collapsed != null ? { collapsed: profile.group.collapsed } : {}),
     });
     await saveGroupBinding(profile.id, group.id);
@@ -93,24 +97,24 @@ export async function ensure(req: EnsureProfile): Promise<EnsureResult> {
 }
 
 async function focusGroup(groupId: number, focus: string | undefined, binding: Binding): Promise<boolean> {
-  const tabs = (await chrome.tabs.query({ groupId })).sort((a, b) => a.index - b.index);
+  const tabs = (await browser.tabs.query({ groupId })).sort((a, b) => a.index - b.index);
   const target = pickFocusTarget(tabs, focus, binding);
   if (target?.id == null) return false;
-  await chrome.tabGroups.update(groupId, { collapsed: false });
-  await chrome.tabs.update(target.id, { active: true });
-  if (target.windowId != null) await chrome.windows.update(target.windowId, { focused: true });
+  await browser.tabGroups.update(groupId, { collapsed: false });
+  await browser.tabs.update(target.id, { active: true });
+  if (target.windowId != null) await browser.windows.update(target.windowId, { focused: true });
   return true;
 }
 
 // focus: "first" (default), "last-active", or a tab URL. Unknown URLs fall back
 // to the first tab so focus never silently fails.
 function pickFocusTarget(
-  tabs: chrome.tabs.Tab[],
+  tabs: Browser.tabs.Tab[],
   focus: string | undefined,
   binding: Binding,
-): chrome.tabs.Tab | undefined {
+): Browser.tabs.Tab | undefined {
   if (focus === "last-active") {
-    return tabs.reduce<chrome.tabs.Tab | undefined>(
+    return tabs.reduce<Browser.tabs.Tab | undefined>(
       (best, t) => ((best?.lastAccessed ?? -1) >= (t.lastAccessed ?? -1) ? best : t),
       undefined,
     );
@@ -128,7 +132,7 @@ function pickFocusTarget(
 }
 
 export async function focus(req: FocusProfile): Promise<EnsureResult> {
-  const win = await chrome.windows.getCurrent();
+  const win = await browser.windows.getCurrent();
   const group = await resolveGroup(req.profile_id, req.group_title, win.id!);
   if (!group) {
     return {
@@ -147,15 +151,15 @@ async function resolveGroup(
   profileId: string,
   title: string,
   windowId: number,
-): Promise<chrome.tabGroups.TabGroup | undefined> {
+): Promise<Browser.tabGroups.TabGroup | undefined> {
   const boundGroupId = await loadGroupBinding(profileId);
   if (boundGroupId !== undefined) {
     try {
-      const group = await chrome.tabGroups.get(boundGroupId);
+      const group = await browser.tabGroups.get(boundGroupId);
       if (group.title === title) return group;
     } catch {
       // Session-local ids disappear when Chrome recycles the group.
     }
   }
-  return (await chrome.tabGroups.query({ title, windowId }))[0];
+  return (await browser.tabGroups.query({ title, windowId }))[0];
 }

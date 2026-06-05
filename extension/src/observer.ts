@@ -1,3 +1,4 @@
+import { browser, type Browser } from "wxt/browser";
 import { loadBinding, loadGroupBinding, saveGroupBinding } from "./binding";
 import { ensureConnected, postToHost } from "./native";
 import type { ProfileSnapshot, SnapshotTab } from "./protocol";
@@ -19,11 +20,11 @@ type Watched = Record<string, WatchInfo>;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 async function getWatched(): Promise<Watched> {
-  return ((await chrome.storage.session.get(WATCHED_KEY))[WATCHED_KEY] as Watched | undefined) ?? {};
+  return ((await browser.storage.session.get(WATCHED_KEY))[WATCHED_KEY] as Watched | undefined) ?? {};
 }
 
 async function setWatched(watched: Watched): Promise<void> {
-  await chrome.storage.session.set({ [WATCHED_KEY]: watched });
+  await browser.storage.session.set({ [WATCHED_KEY]: watched });
 }
 
 export async function addWatch(profileId: string, title: string): Promise<void> {
@@ -66,18 +67,18 @@ async function snapshotAll(): Promise<void> {
 
 // Returns the resolved group id (so the caller can cache it), or undefined.
 async function snapshotProfile(profileId: string, info: WatchInfo): Promise<number | undefined> {
-  let group: chrome.tabGroups.TabGroup | undefined;
+  let group: Browser.tabGroups.TabGroup | undefined;
   if (info.groupId !== undefined) {
     try {
-      group = await chrome.tabGroups.get(info.groupId);
+      group = await browser.tabGroups.get(info.groupId);
     } catch {
       group = undefined;
     }
   }
-  if (!group) group = (await chrome.tabGroups.query({ title: info.title }))[0];
+  if (!group) group = (await browser.tabGroups.query({ title: info.title }))[0];
   if (!group) return undefined;
 
-  const tabs = await chrome.tabs.query({ groupId: group.id });
+  const tabs = await browser.tabs.query({ groupId: group.id });
   const binding = await loadBinding(profileId);
   const snapTabs: SnapshotTab[] = tabs
     .filter((t) => t.id != null)

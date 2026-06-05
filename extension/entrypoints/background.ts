@@ -1,3 +1,4 @@
+import { browser } from "wxt/browser";
 import type { HostMessage } from "../src/protocol";
 import { ensureConnected, setHandler } from "../src/native";
 import { addWatch, removeWatch, scheduleSnapshot } from "../src/observer";
@@ -33,25 +34,25 @@ export default defineBackground(() => {
 
   // Connect on every path that wakes the worker.
   ensureConnected();
-  chrome.runtime.onStartup.addListener(ensureConnected);
-  chrome.runtime.onInstalled.addListener(ensureConnected);
+  browser.runtime.onStartup.addListener(ensureConnected);
+  browser.runtime.onInstalled.addListener(ensureConnected);
 
   // Top-level listeners so a group change wakes the worker and is observed even
   // after the worker was killed. The handler reads watched state from storage.
   const onChange = () => scheduleSnapshot();
-  chrome.tabs.onCreated.addListener(onChange);
-  chrome.tabs.onRemoved.addListener(onChange);
-  chrome.tabs.onMoved.addListener(onChange);
-  chrome.tabs.onAttached.addListener(onChange);
-  chrome.tabs.onDetached.addListener(onChange);
-  chrome.tabs.onUpdated.addListener(onChange);
-  chrome.tabGroups.onUpdated.addListener(onChange);
-  chrome.tabGroups.onMoved.addListener(onChange);
-  chrome.tabGroups.onRemoved.addListener(onChange);
+  browser.tabs.onCreated.addListener(onChange);
+  browser.tabs.onRemoved.addListener(onChange);
+  browser.tabs.onMoved.addListener(onChange);
+  browser.tabs.onAttached.addListener(onChange);
+  browser.tabs.onDetached.addListener(onChange);
+  browser.tabs.onUpdated.addListener(onChange);
+  browser.tabGroups.onUpdated.addListener(onChange);
+  browser.tabGroups.onMoved.addListener(onChange);
+  browser.tabGroups.onRemoved.addListener(onChange);
 
   // Backstop: re-establish the native port if it dropped while the worker slept.
-  chrome.alarms.create(KEEPALIVE_ALARM, { periodInMinutes: 1 });
-  chrome.alarms.onAlarm.addListener((alarm) => {
+  browser.alarms.create(KEEPALIVE_ALARM, { periodInMinutes: 1 });
+  browser.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === KEEPALIVE_ALARM) ensureConnected();
   });
 });

@@ -1,3 +1,4 @@
+import { browser, type Browser } from "wxt/browser";
 import type { ExtensionMessage, HostMessage } from "./protocol";
 
 declare const __NATIVE_HOST__: string;
@@ -9,7 +10,7 @@ export type HostHandler = (msg: HostMessage, reply: Reply) => void;
 // service worker alive while a native-messaging port is open, so the goal is to
 // (re)establish the port whenever the worker wakes.
 
-let port: chrome.runtime.Port | null = null;
+let port: Browser.runtime.Port | null = null;
 let handler: HostHandler | null = null;
 
 export function setHandler(onMessage: HostHandler): void {
@@ -19,7 +20,7 @@ export function setHandler(onMessage: HostHandler): void {
 export function ensureConnected(): void {
   if (port) return;
   try {
-    port = chrome.runtime.connectNative(__NATIVE_HOST__);
+    port = browser.runtime.connectNative(__NATIVE_HOST__);
   } catch (err) {
     console.warn("[browser-manager] connectNative threw:", err);
     port = null;
@@ -33,7 +34,7 @@ export function ensureConnected(): void {
   });
 
   port.onDisconnect.addListener(() => {
-    console.warn("[browser-manager] native host disconnected:", chrome.runtime.lastError?.message);
+    console.warn("[browser-manager] native host disconnected:", browser.runtime.lastError?.message);
     port = null;
   });
 }

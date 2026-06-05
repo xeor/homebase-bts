@@ -5,6 +5,8 @@
 // browser restart, where we fall back to live-URL matching. The durable home for
 // this is the host's state DB; this is the pragmatic in-extension version.
 
+import { browser } from "wxt/browser";
+
 const KEY = "bm:bindings";
 const GROUP_KEY = "bm:groups";
 
@@ -14,7 +16,7 @@ type GroupStored = Record<string, number>; // profileId -> groupId
 export type Binding = Record<number, string>;
 
 export async function loadBinding(profileId: string): Promise<Binding> {
-  const all = (await chrome.storage.session.get(KEY))[KEY] as Stored | undefined;
+  const all = (await browser.storage.session.get(KEY))[KEY] as Stored | undefined;
   const stored = all?.[profileId] ?? {};
   const out: Binding = {};
   for (const [tabId, url] of Object.entries(stored)) out[Number(tabId)] = url;
@@ -22,21 +24,21 @@ export async function loadBinding(profileId: string): Promise<Binding> {
 }
 
 export async function saveBinding(profileId: string, binding: Binding): Promise<void> {
-  const all = ((await chrome.storage.session.get(KEY))[KEY] as Stored | undefined) ?? {};
+  const all = ((await browser.storage.session.get(KEY))[KEY] as Stored | undefined) ?? {};
   const stored: Record<string, string> = {};
   for (const [tabId, url] of Object.entries(binding)) stored[String(tabId)] = url;
   all[profileId] = stored;
-  await chrome.storage.session.set({ [KEY]: all });
+  await browser.storage.session.set({ [KEY]: all });
 }
 
 export async function loadGroupBinding(profileId: string): Promise<number | undefined> {
-  const all = (await chrome.storage.session.get(GROUP_KEY))[GROUP_KEY] as GroupStored | undefined;
+  const all = (await browser.storage.session.get(GROUP_KEY))[GROUP_KEY] as GroupStored | undefined;
   return all?.[profileId];
 }
 
 export async function saveGroupBinding(profileId: string, groupId: number): Promise<void> {
   const all =
-    ((await chrome.storage.session.get(GROUP_KEY))[GROUP_KEY] as GroupStored | undefined) ?? {};
+    ((await browser.storage.session.get(GROUP_KEY))[GROUP_KEY] as GroupStored | undefined) ?? {};
   all[profileId] = groupId;
-  await chrome.storage.session.set({ [GROUP_KEY]: all });
+  await browser.storage.session.set({ [GROUP_KEY]: all });
 }

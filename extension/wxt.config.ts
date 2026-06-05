@@ -19,7 +19,7 @@ export default defineConfig({
     description: "Native tab-group controller for browser-manager.",
     permissions: ["tabs", "tabGroups", "nativeMessaging", "storage", "alarms"],
   },
-  runner: {
+  webExt: {
     startUrls: ["about:blank"],
     chromiumProfile: devProfile,
     keepProfileChanges: true,
