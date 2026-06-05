@@ -161,21 +161,26 @@ def result_from_plan(profile: Profile, p: Plan, *, applied: bool) -> ApplyResult
     )
 
 
-def _urls_match(desired: str, actual: str, policy: MatchPolicy) -> bool:
+def _tabs_match(desired: TabSpec, actual: SnapshotTab, policy: MatchPolicy) -> bool:
     if policy is MatchPolicy.exact_url:
-        return desired == actual
-    # normalized-url, and (for now) title-url falls back to normalized matching
-    # until titles are wired in.
-    return normalize(desired) == normalize(actual)
+        return desired.url == actual.url
+    if (
+        policy is MatchPolicy.title_url
+        and desired.title is not None
+        and actual.title is not None
+        and desired.title == actual.title
+    ):
+        return True
+    return normalize(desired.url) == normalize(actual.url)
 
 
 def _find(
-    url: str, actual: list[SnapshotTab], policy: MatchPolicy, used: set[int]
+    desired: TabSpec, actual: list[SnapshotTab], policy: MatchPolicy, used: set[int]
 ) -> SnapshotTab | None:
     for tab in actual:
         if tab.browser_tab_id in used:
             continue
-        if _urls_match(url, tab.url, policy):
+        if _tabs_match(desired, tab, policy):
             return tab
     return None
 
@@ -195,7 +200,7 @@ def plan(profile: Profile, snapshot: ProfileSnapshot | None) -> Plan:
     used: set[int] = set()
 
     for tab in profile.tabs:
-        match = _find(tab.url, actual, profile.sync.match, used)
+        match = _find(tab, actual, profile.sync.match, used)
         existing_id = match.browser_tab_id if match else None
         if match:
             used.add(match.browser_tab_id)

@@ -22,6 +22,10 @@ def _snapshot(*urls: str) -> ProfileSnapshot:
     return ProfileSnapshot(profile_id="vacation", browser="local", group_id=1, tabs=tabs)
 
 
+def _snapshot_tabs(*tabs: SnapshotTab) -> ProfileSnapshot:
+    return ProfileSnapshot(profile_id="vacation", browser="local", group_id=1, tabs=list(tabs))
+
+
 def test_no_actual_state_creates_all():
     p = plan(_profile(), None)
     assert p.group == "new"
@@ -54,3 +58,34 @@ def test_duplicate_actual_tab_matched_once():
     p = plan(_profile(), snap)
     # only one of the two duplicate actual tabs satisfies "maps"; flights is created
     assert (p.created, p.existing) == (1, 1)
+
+
+def test_title_url_matching_reuses_matching_title():
+    prof = _profile(
+        tabs=[{"url": "https://example.com/old", "title": "Docs"}],
+        sync={"match": "title-url"},
+    )
+    snap = _snapshot_tabs(
+        SnapshotTab(browser_tab_id=1, url="https://example.com/new", title="Docs", index=0)
+    )
+    p = plan(prof, snap)
+    assert (p.created, p.existing) == (0, 1)
+
+
+def test_title_url_matching_falls_back_to_normalized_url():
+    prof = _profile(tabs=[{"url": "https://example.com/docs"}], sync={"match": "title-url"})
+    snap = _snapshot("https://example.com/docs?utm_source=x")
+    p = plan(prof, snap)
+    assert (p.created, p.existing) == (0, 1)
+
+
+def test_exact_url_matching_ignores_title():
+    prof = _profile(
+        tabs=[{"url": "https://example.com/old", "title": "Docs"}],
+        sync={"match": "exact-url"},
+    )
+    snap = _snapshot_tabs(
+        SnapshotTab(browser_tab_id=1, url="https://example.com/new", title="Docs", index=0)
+    )
+    p = plan(prof, snap)
+    assert (p.created, p.existing) == (1, 0)
