@@ -6,12 +6,50 @@ export interface ProfileTab {
   title?: string;
 }
 
+export type BrowserName = "chrome" | "vivaldi" | "brave" | "edge" | "firefox";
+export type BrowserStrategy = "tab-group" | "window";
+export type BrowserWindow = "current" | "new";
+export type GroupColor =
+  | "grey"
+  | "blue"
+  | "red"
+  | "yellow"
+  | "green"
+  | "pink"
+  | "purple"
+  | "cyan"
+  | "orange";
+export type SyncMode = "apply-only" | "two-way" | "manual";
+export type MatchPolicy = "exact-url" | "normalized-url" | "title-url";
+
+export interface BrowserSpec {
+  preferred?: BrowserName;
+  strategy?: BrowserStrategy;
+  window?: BrowserWindow;
+}
+
+export interface GroupSpec {
+  title?: string;
+  color?: GroupColor;
+  collapsed?: boolean;
+  focus?: string;
+}
+
+export interface SyncSpec {
+  mode?: SyncMode;
+  delete_missing?: boolean;
+  adopt_existing?: boolean;
+  match?: MatchPolicy;
+}
+
 export interface Profile {
   schema: 1;
   id: string;
   title?: string;
-  group?: { title?: string; color?: string; collapsed?: boolean; focus?: string };
+  browser?: BrowserSpec;
+  group?: GroupSpec;
   tabs: ProfileTab[];
+  sync?: SyncSpec;
 }
 
 export interface EnsureProfile {
