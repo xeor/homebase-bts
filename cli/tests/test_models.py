@@ -32,3 +32,9 @@ def test_rejects_unknown_field():
 def test_rejects_bad_id():
     with pytest.raises(ValidationError):
         Profile.model_validate({"schema": 1, "id": "Bad ID", "tabs": []})
+
+
+@pytest.mark.parametrize("url", ["notaurl", "ftp://example.com", "file:///tmp/x", "https:///x"])
+def test_rejects_bad_tab_url(url: str):
+    with pytest.raises(ValidationError):
+        Profile.model_validate({"schema": 1, "id": "x", "tabs": [{"url": url}]})

@@ -49,7 +49,7 @@
         "required": ["url"],
         "additionalProperties": false,
         "properties": {
-          "url": { "type": "string", "format": "uri" },
+          "url": { "type": "string", "format": "uri", "pattern": "^https?://" },
           "title": { "type": "string" }
         }
       }
