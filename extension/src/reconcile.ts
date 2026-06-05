@@ -70,7 +70,7 @@ export async function ensure(req: EnsureProfile): Promise<EnsureResult> {
     });
   }
 
-  const focused = group ? await focusGroup(group.id, profile.group?.focus) : false;
+  const focused = group ? await focusGroup(group.id, profile.group?.focus, nextBinding) : false;
 
   return {
     type: "ensure_result",
@@ -85,10 +85,9 @@ export async function ensure(req: EnsureProfile): Promise<EnsureResult> {
   };
 }
 
-async function focusGroup(groupId: number, focus?: string): Promise<boolean> {
-  const tabs = await chrome.tabs.query({ groupId });
-  // focus: "first" (default) — last-active / specific id handled in a later MVP.
-  const target = tabs[0];
+async function focusGroup(groupId: number, focus: string | undefined, binding: Binding): Promise<boolean> {
+  const tabs = (await chrome.tabs.query({ groupId })).sort((a, b) => a.index - b.index);
+  const target = pickFocusTarget(tabs, focus, binding);
   if (target?.id == null) return false;
   await chrome.tabGroups.update(groupId, { collapsed: false });
   await chrome.tabs.update(target.id, { active: true });
@@ -96,11 +95,43 @@ async function focusGroup(groupId: number, focus?: string): Promise<boolean> {
   return true;
 }
 
+// focus: "first" (default), "last-active", or a tab URL. Unknown URLs fall back
+// to the first tab so focus never silently fails.
+function pickFocusTarget(
+  tabs: chrome.tabs.Tab[],
+  focus: string | undefined,
+  binding: Binding,
+): chrome.tabs.Tab | undefined {
+  if (focus === "last-active") {
+    return tabs.reduce<chrome.tabs.Tab | undefined>(
+      (best, t) => ((best?.lastAccessed ?? -1) >= (t.lastAccessed ?? -1) ? best : t),
+      undefined,
+    );
+  }
+  if (focus && focus !== "first") {
+    const url = focus;
+    const byUrl = tabs.find((t) => {
+      const recorded = t.id != null ? binding[t.id] : undefined;
+      if (recorded !== undefined && sameUrl(recorded, url)) return true;
+      return t.url != null && t.url !== "" && sameUrl(t.url, url);
+    });
+    if (byUrl) return byUrl;
+  }
+  return tabs[0];
+}
+
 export async function focus(req: FocusProfile): Promise<EnsureResult> {
-  return {
-    type: "ensure_result",
-    request_id: req.request_id,
-    ok: false,
-    error: "focus_profile not implemented yet",
-  };
+  const win = await chrome.windows.getCurrent();
+  const group = (await chrome.tabGroups.query({ title: req.group_title, windowId: win.id! }))[0];
+  if (!group) {
+    return {
+      type: "ensure_result",
+      request_id: req.request_id,
+      ok: false,
+      error: `group not found: ${req.group_title}`,
+    };
+  }
+  const binding = await loadBinding(req.profile_id);
+  const focused = await focusGroup(group.id, req.focus, binding);
+  return { type: "ensure_result", request_id: req.request_id, ok: true, focused };
 }

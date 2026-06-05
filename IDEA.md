@@ -336,25 +336,17 @@ Example:
 
     {
 
-      "id": "maps",
-
       "url": "https://maps.google.com/",
 
-      "title": "Maps",
-
-      "pinned": false
+      "title": "Maps"
 
     },
 
     {
 
-      "id": "flights",
-
       "url": "https://www.google.com/travel/flights",
 
-      "title": "Flights",
-
-      "pinned": false
+      "title": "Flights"
 
     }
 
@@ -398,15 +390,11 @@ Example:
 
 | group.collapsed | Whether the group should be collapsed |
 
-| group.focus | first, last-active, specific tab id |
-
-| tabs[].id | Stable tab identity |
+| group.focus | first, last-active, tab URL |
 
 | tabs[].url | URL |
 
 | tabs[].title | Optional expected title |
-
-| tabs[].pinned | Whether the tab should be pinned |
 
 | sync.mode | apply-only, two-way, manual |
 
@@ -414,7 +402,7 @@ Example:
 
 | sync.adopt_existing | Whether existing tabs outside the group can be moved in |
 
-| sync.match | exact-url, normalized-url, id, title-url |
+| sync.match | exact-url, normalized-url, title-url |
 
 ## Safe defaults
 
@@ -622,17 +610,15 @@ Do:
 
 9. Reorder tabs according to config.
 
-10. Set pinned state if supported.
+10. Set group title/color/collapsed.
 
-11. Set group title/color/collapsed.
+11. Focus target tab.
 
-12. Focus target tab.
+12. Focus window.
 
-13. Focus window.
+13. Update local state.
 
-14. Update local state.
-
-15. Return clear status.
+14. Return clear status.
 
 Example output:
 
@@ -660,7 +646,7 @@ Focus should do:
 
 2. Find target tab:
 
-   - `group.focus` specific tab id
+   - `group.focus` tab URL
 
    - otherwise last active tab from state
 
@@ -905,8 +891,6 @@ Message examples:
       "url": "https://maps.google.com/",
 
       "title": "Maps",
-
-      "pinned": false,
 
       "active": true,
 
@@ -1324,15 +1308,11 @@ Create file:
 
     {
 
-      "id": "maps",
-
       "url": "https://maps.google.com/"
 
     },
 
     {
-
-      "id": "flights",
 
       "url": "https://www.google.com/travel/flights"
 

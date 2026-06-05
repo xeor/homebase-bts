@@ -20,8 +20,6 @@ class ResolvedTab:
     """A desired tab mapped onto actual state."""
 
     url: str
-    pinned: bool
-    profile_tab_id: str | None
     existing_tab_id: int | None  # reused browser_tab_id, or None => create
 
 
@@ -116,10 +114,10 @@ def merge_snapshot(profile: Profile, snapshot: ProfileSnapshot) -> tuple[Profile
         )
         if match_i is not None:
             used[match_i] = True
-            new_tabs.append(file_tabs[match_i].model_copy(update={"pinned": snap.pinned}))
+            new_tabs.append(file_tabs[match_i])
             summary.kept += 1
         else:
-            new_tabs.append(TabSpec(url=snap.url, title=snap.title, pinned=snap.pinned))
+            new_tabs.append(TabSpec(url=snap.url, title=snap.title))
             summary.added += 1
 
     closed = [ft for i, ft in enumerate(file_tabs) if not used[i]]
@@ -166,8 +164,8 @@ def result_from_plan(profile: Profile, p: Plan, *, applied: bool) -> ApplyResult
 def _urls_match(desired: str, actual: str, policy: MatchPolicy) -> bool:
     if policy is MatchPolicy.exact_url:
         return desired == actual
-    # normalized-url, and (for now) id/title-url fall back to normalized matching
-    # until local state / titles are wired in.
+    # normalized-url, and (for now) title-url falls back to normalized matching
+    # until titles are wired in.
     return normalize(desired) == normalize(actual)
 
 
@@ -204,8 +202,6 @@ def plan(profile: Profile, snapshot: ProfileSnapshot | None) -> Plan:
         p.tabs.append(
             ResolvedTab(
                 url=tab.url,
-                pinned=tab.pinned,
-                profile_tab_id=tab.id,
                 existing_tab_id=existing_id,
             )
         )

@@ -32,8 +32,8 @@ A profile is a JSON file (see [`examples/vacation.json`](examples/vacation.json)
   "browser": { "preferred": "chrome", "strategy": "tab-group" },
   "group": { "title": "Vacation", "color": "cyan", "focus": "first" },
   "tabs": [
-    { "id": "maps", "url": "https://maps.google.com/" },
-    { "id": "flights", "url": "https://www.google.com/travel/flights" }
+    { "url": "https://maps.google.com/" },
+    { "url": "https://www.google.com/travel/flights" }
   ],
   "sync": { "mode": "two-way", "delete_missing": false, "adopt_existing": true }
 }
@@ -150,10 +150,11 @@ captured (we pin to the opened URL to survive redirects); the redirect binding
 lives in `storage.session` and resets on browser restart, so a redirecting tab
 may be re-added once after a restart.
 
-> Status: MVP 1–3. `apply --backend native` (idempotent group + meta + focus) and
-> continuous two-way sync work; `debug` is the read-only viewer. `--dry-run` is
-> `local`-only; `status`/`export` follow the plan in [`IDEA.md`](IDEA.md).
-> `doctor` tells you which piece is missing.
+> Status: MVP 1–3. `apply --backend native` (idempotent group + meta + focus),
+> `focus` (focus an existing group, create nothing), and continuous two-way sync
+> work; `debug` is the read-only viewer. `--dry-run` is `local`-only;
+> `status`/`export` follow the plan in [`IDEA.md`](IDEA.md). `doctor` tells you
+> which piece is missing.
 
 Config, state, socket, sync targets and logs live under
 `~/.config/browser-manager/`.

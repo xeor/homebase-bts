@@ -12,7 +12,10 @@ def test_example_profile_parses():
     p = Profile.model_validate_json(EXAMPLE.read_text())
     assert p.id == "vacation"
     assert p.schema_version == 1
-    assert [t.id for t in p.tabs] == ["maps", "flights"]
+    assert [t.url for t in p.tabs] == [
+        "https://maps.google.com/",
+        "https://www.google.com/travel/flights",
+    ]
 
 
 def test_defaults_applied():

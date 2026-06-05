@@ -84,7 +84,6 @@ async function snapshotProfile(profileId: string, info: WatchInfo): Promise<numb
       url: t.url ?? t.pendingUrl ?? "",
       managed_url: binding[t.id as number],
       title: t.title,
-      pinned: t.pinned,
       active: t.active,
       index: t.index,
     }));

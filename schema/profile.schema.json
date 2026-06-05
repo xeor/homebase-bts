@@ -37,7 +37,7 @@
         },
         "collapsed": { "type": "boolean" },
         "focus": {
-          "description": "first, last-active, or a tabs[].id",
+          "description": "first, last-active, or a tab URL",
           "type": "string"
         }
       }
@@ -49,10 +49,8 @@
         "required": ["url"],
         "additionalProperties": false,
         "properties": {
-          "id": { "type": "string", "description": "Stable tab identity within the profile." },
           "url": { "type": "string", "format": "uri" },
-          "title": { "type": "string" },
-          "pinned": { "type": "boolean", "default": false }
+          "title": { "type": "string" }
         }
       }
     },
@@ -65,7 +63,7 @@
         "adopt_existing": { "type": "boolean", "default": true },
         "match": {
           "type": "string",
-          "enum": ["exact-url", "normalized-url", "id", "title-url"],
+          "enum": ["exact-url", "normalized-url", "title-url"],
           "default": "normalized-url"
         }
       }

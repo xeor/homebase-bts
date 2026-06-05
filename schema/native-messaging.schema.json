@@ -25,11 +25,13 @@
     },
     "focus_profile": {
       "type": "object",
-      "required": ["type", "request_id", "profile_id"],
+      "required": ["type", "request_id", "profile_id", "group_title"],
       "properties": {
         "type": { "const": "focus_profile" },
         "request_id": { "type": "string", "format": "uuid" },
-        "profile_id": { "type": "string" }
+        "profile_id": { "type": "string" },
+        "group_title": { "type": "string" },
+        "focus": { "type": "string" }
       }
     },
     "snapshot_request": {
@@ -100,7 +102,6 @@
               "url": { "type": "string" },
               "managed_url": { "type": "string" },
               "title": { "type": "string" },
-              "pinned": { "type": "boolean" },
               "active": { "type": "boolean" },
               "index": { "type": "integer" }
             }

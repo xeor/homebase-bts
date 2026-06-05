@@ -10,8 +10,8 @@ def _profile(**over) -> Profile:
         "title": "Vacation",
         "group": {"title": "Vacation", "color": "cyan"},
         "tabs": [
-            {"id": "maps", "url": "https://maps.google.com/"},
-            {"id": "flights", "url": "https://www.google.com/travel/flights"},
+            {"url": "https://maps.google.com/"},
+            {"url": "https://www.google.com/travel/flights"},
         ],
     }
     data.update(over)
@@ -38,7 +38,10 @@ def test_no_change_is_noop():
     )
     merged, summary = merge_snapshot(_profile(), snap)
     assert not summary.changed
-    assert [t.id for t in merged.tabs] == ["maps", "flights"]
+    assert [t.url for t in merged.tabs] == [
+        "https://maps.google.com/",
+        "https://www.google.com/travel/flights",
+    ]
 
 
 def test_managed_url_survives_redirect():
@@ -81,7 +84,10 @@ def test_closed_tab_kept_when_delete_missing_false():
     snap = _snap([SnapshotTab(browser_tab_id=1, url="https://maps.google.com/", index=0)])
     merged, summary = merge_snapshot(prof, snap)
     assert summary.removed == 0
-    assert {t.id for t in merged.tabs} == {"maps", "flights"}  # flights kept
+    assert {t.url for t in merged.tabs} == {
+        "https://maps.google.com/",
+        "https://www.google.com/travel/flights",
+    }  # flights kept
 
 
 def test_closed_tab_removed_by_default():
@@ -89,7 +95,7 @@ def test_closed_tab_removed_by_default():
     snap = _snap([SnapshotTab(browser_tab_id=1, url="https://maps.google.com/", index=0)])
     merged, summary = merge_snapshot(_profile(), snap)
     assert summary.removed == 1
-    assert [t.id for t in merged.tabs] == ["maps"]
+    assert [t.url for t in merged.tabs] == ["https://maps.google.com/"]
 
 
 def test_group_meta_change():

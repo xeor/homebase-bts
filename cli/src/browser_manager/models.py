@@ -46,7 +46,6 @@ class SyncMode(StrEnum):
 class MatchPolicy(StrEnum):
     exact_url = "exact-url"
     normalized_url = "normalized-url"
-    id = "id"
     title_url = "title-url"
 
 
@@ -64,10 +63,8 @@ class GroupSpec(_Model):
 
 
 class TabSpec(_Model):
-    id: str | None = None
     url: str
     title: str | None = None
-    pinned: bool = False
 
 
 class SyncSpec(_Model):

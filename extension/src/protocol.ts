@@ -2,10 +2,8 @@
 // cli/src/browser_manager/protocol.py. Keep all three in sync.
 
 export interface ProfileTab {
-  id?: string;
   url: string;
   title?: string;
-  pinned?: boolean;
 }
 
 export interface Profile {
@@ -26,6 +24,8 @@ export interface FocusProfile {
   type: "focus_profile";
   request_id: string;
   profile_id: string;
+  group_title: string;
+  focus?: string;
 }
 
 export interface SnapshotRequest {
@@ -51,7 +51,6 @@ export interface SnapshotTab {
   url: string;
   managed_url?: string;
   title?: string;
-  pinned?: boolean;
   active?: boolean;
   index: number;
 }

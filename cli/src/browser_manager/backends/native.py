@@ -15,6 +15,7 @@ from browser_manager.models import Profile
 from browser_manager.protocol import (
     EnsureProfile,
     EnsureResult,
+    FocusProfile,
     Message,
     WatchProfile,
     recv_frame,
@@ -68,6 +69,21 @@ class NativeBackend:
             reply = recv_frame(sock)
         if reply is None:
             raise HostUnavailable("native host closed the connection unexpectedly")
+        return reply
+
+    def focus(self, profile: Profile) -> EnsureResult:
+        reply = self._roundtrip(
+            FocusProfile(
+                request_id=str(uuid.uuid4()),
+                profile_id=profile.id,
+                group_title=profile.group.title or profile.title or profile.id,
+                focus=profile.group.focus,
+            )
+        )
+        if not isinstance(reply, EnsureResult):
+            raise HostUnavailable(f"unexpected reply from host: {reply.type}")
+        if not reply.ok:
+            raise HostUnavailable(reply.error or "focus failed")
         return reply
 
     def apply(self, profile: Profile, *, dry_run: bool) -> ApplyResult:

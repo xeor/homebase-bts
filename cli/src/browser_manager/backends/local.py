@@ -76,7 +76,6 @@ class LocalBackend:
                 {
                     "browser_tab_id": tab_id,
                     "url": resolved.url,
-                    "pinned": resolved.pinned,
                     "active": False,
                     "index": index,
                 }

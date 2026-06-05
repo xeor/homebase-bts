@@ -24,7 +24,7 @@ class Backend(Protocol):
         """Make the browser match the profile (idempotent)."""
         ...
 
-    def focus(self, profile_id: str) -> EnsureResult:
+    def focus(self, profile: Profile) -> EnsureResult:
         """Focus an existing profile without creating missing tabs."""
         ...
 

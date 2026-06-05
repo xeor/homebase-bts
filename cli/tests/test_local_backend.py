@@ -11,8 +11,8 @@ def _profile() -> Profile:
             "schema": 1,
             "id": "vacation",
             "tabs": [
-                {"id": "maps", "url": "https://maps.google.com/"},
-                {"id": "flights", "url": "https://www.google.com/travel/flights"},
+                {"url": "https://maps.google.com/"},
+                {"url": "https://www.google.com/travel/flights"},
             ],
         }
     )
@@ -49,9 +49,9 @@ def test_adding_a_tab_creates_only_the_new_one(tmp_path: Path):
             "schema": 1,
             "id": "vacation",
             "tabs": [
-                {"id": "maps", "url": "https://maps.google.com/"},
-                {"id": "flights", "url": "https://www.google.com/travel/flights"},
-                {"id": "hotels", "url": "https://www.google.com/travel/hotels"},
+                {"url": "https://maps.google.com/"},
+                {"url": "https://www.google.com/travel/flights"},
+                {"url": "https://www.google.com/travel/hotels"},
             ],
         }
     )

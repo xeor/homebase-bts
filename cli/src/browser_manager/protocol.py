@@ -28,6 +28,8 @@ class EnsureProfile(_Msg):
 class FocusProfile(_Msg):
     type: Literal["focus_profile"] = "focus_profile"
     profile_id: str
+    group_title: str
+    focus: str = "first"
 
 
 class SnapshotRequest(_Msg):
@@ -70,7 +72,6 @@ class SnapshotTab(BaseModel):
     url: str
     managed_url: str | None = None  # desired URL the tab was opened for (survives redirects)
     title: str | None = None
-    pinned: bool = False
     active: bool = False
     index: int
 

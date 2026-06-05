@@ -14,8 +14,8 @@
     "focus": "first"
   },
   "tabs": [
-    { "id": "maps", "url": "https://maps.google.com/", "title": "Maps" },
-    { "id": "flights", "url": "https://www.google.com/travel/flights", "title": "Flights" }
+    { "url": "https://maps.google.com/", "title": "Maps" },
+    { "url": "https://www.google.com/travel/flights", "title": "Flights" }
   ],
   "sync": {
     "mode": "two-way",

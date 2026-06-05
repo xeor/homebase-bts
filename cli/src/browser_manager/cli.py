@@ -91,8 +91,23 @@ def apply(
 @app.command()
 def focus(profile: str = ProfileArg) -> None:
     """Focus an existing profile/group/window without creating missing tabs."""
-    profileio.load(profileio.resolve(profile))
-    raise NotImplementedError("MVP 1")
+    prof = profileio.load(profileio.resolve(profile))
+    impl = NativeBackend(config.host_sock())
+    try:
+        result = impl.focus(prof)
+    except HostUnavailable as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    state = "focused" if result.focused else "not focused"
+    typer.echo(
+        "\n".join(
+            [
+                prof.title or prof.id,
+                f"  browser: {prof.browser.preferred.value}",
+                f"  group:   {_group_title(prof)}",
+                f"  focus:   {state} ({prof.group.focus})",
+            ]
+        )
+    )
 
 
 @app.command()

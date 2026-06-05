@@ -9,8 +9,8 @@ def _profile(**over) -> Profile:
         "id": "vacation",
         "title": "Vacation",
         "tabs": [
-            {"id": "maps", "url": "https://maps.google.com/"},
-            {"id": "flights", "url": "https://www.google.com/travel/flights"},
+            {"url": "https://maps.google.com/"},
+            {"url": "https://www.google.com/travel/flights"},
         ],
     }
     data.update(over)
