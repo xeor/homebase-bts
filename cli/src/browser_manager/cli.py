@@ -73,6 +73,11 @@ def _group_title(prof: Profile) -> str:
     return prof.group.title or prof.title or prof.id
 
 
+def _not_implemented(command: str) -> None:
+    typer.echo(f"{command} is not implemented in this MVP", err=True)
+    raise typer.Exit(code=2)
+
+
 @app.command()
 def apply(
     profile: str = ProfileArg,
@@ -114,14 +119,14 @@ def focus(profile: str = ProfileArg) -> None:
 def export(profile: str = ProfileArg) -> None:
     """Snapshot actual browser state back into the file (atomic write)."""
     profileio.resolve(profile)
-    raise NotImplementedError("MVP 2")
+    _not_implemented("export")
 
 
 @app.command()
 def status(profile: str = ProfileArg) -> None:
     """Show diff between desired and actual state."""
     profileio.load(profileio.resolve(profile))
-    raise NotImplementedError("MVP 2")
+    _not_implemented("status")
 
 
 @app.command()
