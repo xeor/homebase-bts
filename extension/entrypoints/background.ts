@@ -1,5 +1,6 @@
 import type { HostMessage } from "../src/protocol";
 import { ensureConnected, setHandler } from "../src/native";
+import { addWatch, removeWatch, scheduleSnapshot } from "../src/observer";
 import { ensure, focus } from "../src/reconcile";
 
 const KEEPALIVE_ALARM = "browser-manager-keepalive";
@@ -21,15 +22,34 @@ export default defineBackground(() => {
           error: "snapshot_request not implemented yet",
         });
         break;
+      case "start_watch":
+        await addWatch(msg.profile_id, msg.group_title);
+        break;
+      case "stop_watch":
+        await removeWatch(msg.profile_id);
+        break;
     }
   });
 
-  // Connect now (worker is running) and on every path that wakes the worker.
+  // Connect on every path that wakes the worker.
   ensureConnected();
   chrome.runtime.onStartup.addListener(ensureConnected);
   chrome.runtime.onInstalled.addListener(ensureConnected);
 
-  // Backstop: re-establish the port if it ever drops while the worker sleeps.
+  // Top-level listeners so a group change wakes the worker and is observed even
+  // after the worker was killed. The handler reads watched state from storage.
+  const onChange = () => scheduleSnapshot();
+  chrome.tabs.onCreated.addListener(onChange);
+  chrome.tabs.onRemoved.addListener(onChange);
+  chrome.tabs.onMoved.addListener(onChange);
+  chrome.tabs.onAttached.addListener(onChange);
+  chrome.tabs.onDetached.addListener(onChange);
+  chrome.tabs.onUpdated.addListener(onChange);
+  chrome.tabGroups.onUpdated.addListener(onChange);
+  chrome.tabGroups.onMoved.addListener(onChange);
+  chrome.tabGroups.onRemoved.addListener(onChange);
+
+  // Backstop: re-establish the native port if it dropped while the worker slept.
   chrome.alarms.create(KEEPALIVE_ALARM, { periodInMinutes: 1 });
   chrome.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === KEEPALIVE_ALARM) ensureConnected();

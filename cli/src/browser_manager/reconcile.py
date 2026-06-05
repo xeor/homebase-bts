@@ -6,10 +6,11 @@ the plan; this module performs no IO. See IDEA.md "Reconcile algorithm".
 
 from __future__ import annotations
 
+import contextlib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from browser_manager.models import MatchPolicy, Profile
+from browser_manager.models import GroupColor, MatchPolicy, Profile, TabSpec
 from browser_manager.protocol import ProfileSnapshot, SnapshotTab
 from browser_manager.urlnorm import normalize
 
@@ -75,6 +76,77 @@ class ApplyResult:
                 f"  file:    {source.name if source else '-'} (unchanged)",
             ]
         )
+
+
+@dataclass
+class MergeSummary:
+    added: int = 0
+    removed: int = 0
+    kept: int = 0
+    group_changed: bool = False
+
+    @property
+    def changed(self) -> bool:
+        return bool(self.added or self.removed or self.group_changed)
+
+
+def merge_snapshot(profile: Profile, snapshot: ProfileSnapshot) -> tuple[Profile, MergeSummary]:
+    """Merge actual browser state (snapshot) into the desired file (profile).
+
+    Tabs are matched by their managed URL (the URL they were opened for, which
+    survives redirects); the file's clean URLs/ids are preserved. New tabs are
+    added in browser order; closed tabs are dropped only if sync.delete_missing.
+    """
+    file_tabs = list(profile.tabs)
+    used = [False] * len(file_tabs)
+    new_tabs: list[TabSpec] = []
+    summary = MergeSummary()
+
+    for snap in sorted(snapshot.tabs, key=lambda t: t.index):
+        identity = snap.managed_url or snap.url
+        if not identity:
+            continue
+        match_i = next(
+            (
+                i
+                for i, ft in enumerate(file_tabs)
+                if not used[i] and normalize(ft.url) == normalize(identity)
+            ),
+            None,
+        )
+        if match_i is not None:
+            used[match_i] = True
+            new_tabs.append(file_tabs[match_i].model_copy(update={"pinned": snap.pinned}))
+            summary.kept += 1
+        else:
+            new_tabs.append(TabSpec(url=snap.url, title=snap.title, pinned=snap.pinned))
+            summary.added += 1
+
+    closed = [ft for i, ft in enumerate(file_tabs) if not used[i]]
+    if profile.sync.delete_missing:
+        summary.removed = len(closed)
+    else:
+        new_tabs.extend(closed)
+
+    new_group = profile.group
+    if snapshot.group is not None:
+        update: dict[str, object] = {}
+        if snapshot.group.title is not None and snapshot.group.title != profile.group.title:
+            update["title"] = snapshot.group.title
+        if snapshot.group.color is not None and snapshot.group.color != profile.group.color.value:
+            with contextlib.suppress(ValueError):
+                update["color"] = GroupColor(snapshot.group.color)
+        if (
+            snapshot.group.collapsed is not None
+            and snapshot.group.collapsed != profile.group.collapsed
+        ):
+            update["collapsed"] = snapshot.group.collapsed
+        if update:
+            new_group = profile.group.model_copy(update=update)
+            summary.group_changed = True
+
+    merged = profile.model_copy(update={"tabs": new_tabs, "group": new_group})
+    return merged, summary
 
 
 def result_from_plan(profile: Profile, p: Plan, *, applied: bool) -> ApplyResult:

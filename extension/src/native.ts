@@ -37,3 +37,16 @@ export function ensureConnected(): void {
     port = null;
   });
 }
+
+// Send an unsolicited message (e.g. a snapshot) to the host. Returns false if
+// there's no live connection.
+export function postToHost(msg: ExtensionMessage): boolean {
+  if (!port) return false;
+  try {
+    port.postMessage(msg);
+    return true;
+  } catch (err) {
+    console.warn("[browser-manager] postToHost failed:", err);
+    return false;
+  }
+}

@@ -6,6 +6,7 @@ Frames on stdin/stdout: uint32 little-endian length prefix + UTF-8 JSON body.
 from __future__ import annotations
 
 import asyncio
+import socket
 import struct
 import sys
 from typing import Annotated, BinaryIO, Literal
@@ -34,13 +35,50 @@ class SnapshotRequest(_Msg):
     profile_id: str
 
 
+class WatchProfile(_Msg):
+    """CLI -> host: observe a profile's group.
+
+    debug=False registers a persistent sync target (host writes file_path on
+    changes, survives restarts). debug=True is a read-only subscription: the host
+    forwards snapshots to this connection and writes nothing.
+    """
+
+    type: Literal["watch_profile"] = "watch_profile"
+    profile_id: str
+    group_title: str
+    file_path: str | None = None
+    debug: bool = False
+
+
+class StartWatch(_Msg):
+    """Host -> extension: begin observing the managed group."""
+
+    type: Literal["start_watch"] = "start_watch"
+    profile_id: str
+    group_title: str
+
+
+class StopWatch(BaseModel):
+    """Host -> extension: stop observing the managed group."""
+
+    type: Literal["stop_watch"] = "stop_watch"
+    profile_id: str
+
+
 class SnapshotTab(BaseModel):
     browser_tab_id: int
     url: str
+    managed_url: str | None = None  # desired URL the tab was opened for (survives redirects)
     title: str | None = None
     pinned: bool = False
     active: bool = False
     index: int
+
+
+class SnapshotGroup(BaseModel):
+    title: str | None = None
+    color: str | None = None
+    collapsed: bool | None = None
 
 
 class ProfileSnapshot(BaseModel):
@@ -50,6 +88,7 @@ class ProfileSnapshot(BaseModel):
     browser: str
     window_id: int | None = None
     group_id: int | None = None
+    group: SnapshotGroup | None = None
     tabs: list[SnapshotTab]
 
 
@@ -66,7 +105,14 @@ class EnsureResult(_Msg):
 
 
 Message = Annotated[
-    EnsureProfile | FocusProfile | SnapshotRequest | ProfileSnapshot | EnsureResult,
+    EnsureProfile
+    | FocusProfile
+    | SnapshotRequest
+    | WatchProfile
+    | StartWatch
+    | StopWatch
+    | ProfileSnapshot
+    | EnsureResult,
     Field(discriminator="type"),
 ]
 _adapter: TypeAdapter[Message] = TypeAdapter(Message)
@@ -109,3 +155,29 @@ async def read_frame(reader: asyncio.StreamReader) -> Message:
     (length,) = struct.unpack("<I", header)
     body = await reader.readexactly(length)
     return _adapter.validate_json(body)
+
+
+def _recv_exactly(sock: socket.socket, n: int) -> bytes | None:
+    buf = bytearray()
+    while len(buf) < n:
+        chunk = sock.recv(n - len(buf))
+        if not chunk:
+            return None
+        buf.extend(chunk)
+    return bytes(buf)
+
+
+def send_frame(sock: socket.socket, msg: Message) -> None:
+    sock.sendall(encode_frame(msg))
+
+
+def recv_frame(sock: socket.socket) -> Message | None:
+    """Read one frame from a blocking socket. None on clean EOF."""
+    header = _recv_exactly(sock, 4)
+    if header is None:
+        return None
+    (length,) = struct.unpack("<I", header)
+    body = _recv_exactly(sock, length)
+    if body is None:
+        return None
+    return decode_frame(body)

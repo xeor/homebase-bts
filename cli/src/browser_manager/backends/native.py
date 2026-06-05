@@ -8,7 +8,6 @@ reads one reply, and exits — fully ad-hoc, no daemon to maintain.
 from __future__ import annotations
 
 import socket
-import struct
 import uuid
 from pathlib import Path
 
@@ -17,24 +16,15 @@ from browser_manager.protocol import (
     EnsureProfile,
     EnsureResult,
     Message,
-    decode_frame,
-    encode_frame,
+    WatchProfile,
+    recv_frame,
+    send_frame,
 )
 from browser_manager.reconcile import ApplyResult
 
 
 class HostUnavailable(RuntimeError):
     pass
-
-
-def _recv_exactly(sock: socket.socket, n: int) -> bytes:
-    buf = bytearray()
-    while len(buf) < n:
-        chunk = sock.recv(n - len(buf))
-        if not chunk:
-            raise HostUnavailable("native host closed the connection unexpectedly")
-        buf.extend(chunk)
-    return bytes(buf)
 
 
 class NativeBackend:
@@ -46,7 +36,7 @@ class NativeBackend:
     def available(self) -> bool:
         return Path(self.sock_path).exists()
 
-    def _roundtrip(self, msg: Message) -> Message:
+    def _connect(self) -> socket.socket:
         sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         try:
             sock.connect(self.sock_path)
@@ -55,10 +45,30 @@ class NativeBackend:
                 "native host not reachable — is the browser running with the "
                 "extension loaded? run `browser-manager doctor`"
             ) from exc
+        return sock
+
+    def enable_sync(self, profile_id: str, file_path: str, group_title: str) -> None:
+        """Register persistent host-side two-way sync (fire-and-forget)."""
+        sock = self._connect()
         with sock:
-            sock.sendall(encode_frame(msg))
-            (length,) = struct.unpack("<I", _recv_exactly(sock, 4))
-            return decode_frame(_recv_exactly(sock, length))
+            send_frame(
+                sock,
+                WatchProfile(
+                    request_id=str(uuid.uuid4()),
+                    profile_id=profile_id,
+                    group_title=group_title,
+                    file_path=file_path,
+                ),
+            )
+
+    def _roundtrip(self, msg: Message) -> Message:
+        sock = self._connect()
+        with sock:
+            send_frame(sock, msg)
+            reply = recv_frame(sock)
+        if reply is None:
+            raise HostUnavailable("native host closed the connection unexpectedly")
+        return reply
 
     def apply(self, profile: Profile, *, dry_run: bool) -> ApplyResult:
         if dry_run:

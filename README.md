@@ -107,12 +107,56 @@ Notes:
 - If the socket is down (`doctor`), the browser launched before the manifest
   existed — restart `mise run ext:dev`.
 
-> Status: MVP 1. `apply --backend native` creates/reuses the native tab group,
-> sets title/color/collapsed, and focuses it (idempotent). `--dry-run` is
-> `local`-only for now; `status`/`export`/`watch` and two-way sync follow the
-> MVP plan in [`IDEA.md`](IDEA.md). `doctor` tells you which piece is missing.
+### Two-way sync
 
-Config, state, socket and logs live under `~/.config/browser-manager/`.
+Two-way sync runs **in the host** (which the browser owns) — no separate process
+to keep alive. A browser extension can't write arbitrary files (MV3 sandbox), so
+the native host does it. `apply` enables it for `two-way` profiles, and it then
+keeps the file in sync continuously while the browser is open:
+
+```bash
+mise run cli:run -- apply ../tmp/testing.json --backend native
+#   ...
+#   sync:    two-way enabled (host writes the file while the browser runs)
+```
+
+Add/remove/reorder tabs in the group, or rename it / change its colour — each
+change (debounced ~1s) is written to the file by the host. By default the file is
+a **1:1 mirror** of the group (`sync.delete_missing` defaults to `true`).
+
+It survives the MV3 service-worker lifecycle: the watch set is persisted in
+`storage.session` with top-level event listeners (a change wakes the worker), and
+the host persists sync targets to `~/.config/browser-manager/sync.json` and
+re-arms on restart — so sync resumes automatically after the worker/host are
+recycled, with no re-`apply`.
+
+`debug` is a read-only viewer (writes nothing) for inspecting what the extension
+reports on each change:
+
+```bash
+mise run cli:run -- debug ../tmp/testing.json     # prints each snapshot; Ctrl-C to stop
+#   snapshot: 3 tabs [https://maps.google.com/, ...]
+```
+
+Merge rules:
+- Tabs are matched by their **managed URL** (the URL they were opened for), so
+  redirects don't pollute the file or create phantom entries.
+- New tabs are added in browser order; group title/colour/collapsed sync back.
+- Closed tabs are removed unless `sync.delete_missing` is set `false`. Atomic
+  write + history under `.browser-manager/history/`.
+
+Limitations (MVP): navigating an existing managed tab to a *new* site isn't
+captured (we pin to the opened URL to survive redirects); the redirect binding
+lives in `storage.session` and resets on browser restart, so a redirecting tab
+may be re-added once after a restart.
+
+> Status: MVP 1–3. `apply --backend native` (idempotent group + meta + focus) and
+> continuous two-way sync work; `debug` is the read-only viewer. `--dry-run` is
+> `local`-only; `status`/`export` follow the plan in [`IDEA.md`](IDEA.md).
+> `doctor` tells you which piece is missing.
+
+Config, state, socket, sync targets and logs live under
+`~/.config/browser-manager/`.
 
 ## Development
 

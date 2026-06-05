@@ -22,3 +22,5 @@ extension/web-ext.config.ts.timestamp-*
 *.sqlite-*
 .browser-manager/
 logs/
+
+tmp/

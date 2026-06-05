@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+import socket
+import uuid
 from enum import StrEnum
 from pathlib import Path
 
@@ -11,7 +13,8 @@ import typer
 from browser_manager import __version__, config, installer, profileio
 from browser_manager.backends.local import LocalBackend
 from browser_manager.backends.native import HostUnavailable, NativeBackend
-from browser_manager.models import Profile
+from browser_manager.models import Profile, SyncMode
+from browser_manager.protocol import ProfileSnapshot, WatchProfile, recv_frame, send_frame
 from browser_manager.reconcile import ApplyResult
 
 
@@ -58,9 +61,16 @@ def _run_apply(profile: str, backend: BackendName, dry_run: bool) -> None:
     )
     try:
         result: ApplyResult = impl.apply(prof, dry_run=dry_run)
+        typer.echo(result.render(prof.title or prof.id, source=path))
+        if not dry_run and isinstance(impl, NativeBackend) and prof.sync.mode is SyncMode.two_way:
+            impl.enable_sync(prof.id, str(path.resolve()), _group_title(prof))
+            typer.echo("  sync:    two-way enabled (host writes the file while the browser runs)")
     except HostUnavailable as exc:
         raise typer.BadParameter(str(exc)) from exc
-    typer.echo(result.render(prof.title or prof.id, source=path))
+
+
+def _group_title(prof: Profile) -> str:
+    return prof.group.title or prof.title or prof.id
 
 
 @app.command()
@@ -100,10 +110,45 @@ def status(profile: str = ProfileArg) -> None:
 
 
 @app.command()
-def watch(profile: str = ProfileArg) -> None:
-    """Observe browser changes and write them back (debounced)."""
-    profileio.load(profileio.resolve(profile))
-    raise NotImplementedError("MVP 3")
+def debug(profile: str = ProfileArg) -> None:
+    """Read-only: print live group snapshots for a profile (writes nothing).
+
+    Two-way sync is enabled by `apply` and runs in the host; this just lets you
+    watch what the extension reports on each change. Ctrl-C to stop.
+    """
+    path = profileio.resolve(profile)
+    prof = profileio.load(path)
+
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        sock.connect(str(config.host_sock()))
+    except (FileNotFoundError, ConnectionRefusedError) as exc:
+        raise typer.BadParameter(
+            "native host not reachable — is the browser running? run `browser-manager doctor`"
+        ) from exc
+
+    typer.echo(f"debug {prof.id!r} (group {_group_title(prof)!r}); Ctrl-C to stop")
+    with sock:
+        send_frame(
+            sock,
+            WatchProfile(
+                request_id=str(uuid.uuid4()),
+                profile_id=prof.id,
+                group_title=_group_title(prof),
+                debug=True,
+            ),
+        )
+        try:
+            while True:
+                msg = recv_frame(sock)
+                if msg is None:
+                    typer.echo("host closed the connection")
+                    break
+                if isinstance(msg, ProfileSnapshot):
+                    urls = ", ".join(t.url for t in msg.tabs)
+                    typer.echo(f"snapshot: {len(msg.tabs)} tabs [{urls}]")
+        except KeyboardInterrupt:
+            typer.echo("\nstopped")
 
 
 @app.command()

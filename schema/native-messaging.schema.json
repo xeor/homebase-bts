@@ -7,6 +7,9 @@
     { "$ref": "#/$defs/ensure_profile" },
     { "$ref": "#/$defs/focus_profile" },
     { "$ref": "#/$defs/snapshot_request" },
+    { "$ref": "#/$defs/watch_profile" },
+    { "$ref": "#/$defs/start_watch" },
+    { "$ref": "#/$defs/stop_watch" },
     { "$ref": "#/$defs/profile_snapshot" },
     { "$ref": "#/$defs/ensure_result" }
   ],
@@ -38,6 +41,37 @@
         "profile_id": { "type": "string" }
       }
     },
+    "watch_profile": {
+      "type": "object",
+      "description": "debug=false registers a persistent sync target (file_path). debug=true is a read-only snapshot subscription.",
+      "required": ["type", "request_id", "profile_id", "group_title"],
+      "properties": {
+        "type": { "const": "watch_profile" },
+        "request_id": { "type": "string", "format": "uuid" },
+        "profile_id": { "type": "string" },
+        "group_title": { "type": "string" },
+        "file_path": { "type": "string" },
+        "debug": { "type": "boolean" }
+      }
+    },
+    "start_watch": {
+      "type": "object",
+      "required": ["type", "request_id", "profile_id", "group_title"],
+      "properties": {
+        "type": { "const": "start_watch" },
+        "request_id": { "type": "string", "format": "uuid" },
+        "profile_id": { "type": "string" },
+        "group_title": { "type": "string" }
+      }
+    },
+    "stop_watch": {
+      "type": "object",
+      "required": ["type", "profile_id"],
+      "properties": {
+        "type": { "const": "stop_watch" },
+        "profile_id": { "type": "string" }
+      }
+    },
     "profile_snapshot": {
       "type": "object",
       "required": ["type", "profile_id", "browser", "tabs"],
@@ -48,6 +82,14 @@
         "browser": { "type": "string" },
         "window_id": { "type": "integer" },
         "group_id": { "type": "integer" },
+        "group": {
+          "type": "object",
+          "properties": {
+            "title": { "type": "string" },
+            "color": { "type": "string" },
+            "collapsed": { "type": "boolean" }
+          }
+        },
         "tabs": {
           "type": "array",
           "items": {
@@ -56,6 +98,7 @@
             "properties": {
               "browser_tab_id": { "type": "integer" },
               "url": { "type": "string" },
+              "managed_url": { "type": "string" },
               "title": { "type": "string" },
               "pinned": { "type": "boolean" },
               "active": { "type": "boolean" },

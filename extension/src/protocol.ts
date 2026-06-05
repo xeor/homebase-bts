@@ -34,13 +34,32 @@ export interface SnapshotRequest {
   profile_id: string;
 }
 
+export interface StartWatch {
+  type: "start_watch";
+  request_id: string;
+  profile_id: string;
+  group_title: string;
+}
+
+export interface StopWatch {
+  type: "stop_watch";
+  profile_id: string;
+}
+
 export interface SnapshotTab {
   browser_tab_id: number;
   url: string;
+  managed_url?: string;
   title?: string;
   pinned?: boolean;
   active?: boolean;
   index: number;
+}
+
+export interface SnapshotGroup {
+  title?: string;
+  color?: string;
+  collapsed?: boolean;
 }
 
 export interface ProfileSnapshot {
@@ -50,6 +69,7 @@ export interface ProfileSnapshot {
   browser: string;
   window_id?: number;
   group_id?: number;
+  group?: SnapshotGroup;
   tabs: SnapshotTab[];
 }
 
@@ -66,5 +86,5 @@ export interface EnsureResult {
   focused?: boolean;
 }
 
-export type HostMessage = EnsureProfile | FocusProfile | SnapshotRequest;
+export type HostMessage = EnsureProfile | FocusProfile | SnapshotRequest | StartWatch | StopWatch;
 export type ExtensionMessage = ProfileSnapshot | EnsureResult;

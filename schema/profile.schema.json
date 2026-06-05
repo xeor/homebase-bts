@@ -61,7 +61,7 @@
       "additionalProperties": false,
       "properties": {
         "mode": { "type": "string", "enum": ["apply-only", "two-way", "manual"], "default": "two-way" },
-        "delete_missing": { "type": "boolean", "default": false },
+        "delete_missing": { "type": "boolean", "default": true },
         "adopt_existing": { "type": "boolean", "default": true },
         "match": {
           "type": "string",

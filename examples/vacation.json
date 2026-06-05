@@ -19,7 +19,7 @@
   ],
   "sync": {
     "mode": "two-way",
-    "delete_missing": false,
+    "delete_missing": true,
     "adopt_existing": true,
     "match": "normalized-url"
   }

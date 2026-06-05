@@ -17,12 +17,24 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 import logging
 import os
 import sys
+from pathlib import Path
 
-from browser_manager import config
-from browser_manager.protocol import EnsureResult, Message, encode_frame, read_frame
+from pydantic import ValidationError
+
+from browser_manager import config, profileio, reconcile
+from browser_manager.protocol import (
+    EnsureResult,
+    Message,
+    ProfileSnapshot,
+    StartWatch,
+    WatchProfile,
+    encode_frame,
+    read_frame,
+)
 
 log = logging.getLogger("browser_manager.host")
 
@@ -32,11 +44,42 @@ REPLY_TIMEOUT = 30.0
 class Bridge:
     def __init__(self) -> None:
         self.pending: dict[str, asyncio.Future[Message]] = {}
+        # profile_id -> (file_path, group_title): persistent host-side sync targets
+        self.sync_targets: dict[str, tuple[Path, str]] = {}
+        # profile_id -> read-only debug connections (receive raw snapshots)
+        self.debug_subscribers: dict[str, list[asyncio.StreamWriter]] = {}
         self._stdout = sys.stdout.buffer
+        self._load_targets()
 
     def _to_extension(self, msg: Message) -> None:
         self._stdout.write(encode_frame(msg))
         self._stdout.flush()
+
+    def _load_targets(self) -> None:
+        store = config.sync_store()
+        if not store.exists():
+            return
+        try:
+            data = json.loads(store.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            log.exception("could not read sync store %s", store)
+            return
+        for pid, entry in data.items():
+            self.sync_targets[pid] = (Path(entry["file_path"]), entry["group_title"])
+
+    def _save_targets(self) -> None:
+        data = {
+            pid: {"file_path": str(path), "group_title": title}
+            for pid, (path, title) in self.sync_targets.items()
+        }
+        with contextlib.suppress(OSError):
+            config.sync_store().write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+    def rearm(self) -> None:
+        """Re-tell the extension to observe every persisted sync target."""
+        for pid, (_path, title) in self.sync_targets.items():
+            log.info("re-arming sync profile=%s", pid)
+            self._to_extension(StartWatch(request_id="rearm", profile_id=pid, group_title=title))
 
     async def handle_cli(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         try:
@@ -46,7 +89,11 @@ class Bridge:
             writer.close()
             return
 
-        request_id = msg.request_id or ""
+        if isinstance(msg, WatchProfile):
+            await self._handle_watch(msg, reader, writer)
+            return
+
+        request_id = getattr(msg, "request_id", None) or ""
         loop = asyncio.get_running_loop()
         future: asyncio.Future[Message] = loop.create_future()
         self.pending[request_id] = future
@@ -66,6 +113,34 @@ class Bridge:
             await writer.drain()
         writer.close()
 
+    async def _handle_watch(
+        self, msg: WatchProfile, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+    ) -> None:
+        self._to_extension(
+            StartWatch(
+                request_id=msg.request_id, profile_id=msg.profile_id, group_title=msg.group_title
+            )
+        )
+        if msg.debug:
+            # Read-only viewer: stream raw snapshots while connected, write nothing.
+            self.debug_subscribers.setdefault(msg.profile_id, []).append(writer)
+            log.info("debug subscribe profile=%s", msg.profile_id)
+            try:
+                await reader.read()  # blocks until the CLI disconnects
+            finally:
+                conns = self.debug_subscribers.get(msg.profile_id, [])
+                if writer in conns:
+                    conns.remove(writer)
+                writer.close()
+            return
+
+        # Persistent sync target (fire-and-forget): host writes the file.
+        if msg.file_path:
+            self.sync_targets[msg.profile_id] = (Path(msg.file_path), msg.group_title)
+            self._save_targets()
+            log.info("sync enabled profile=%s file=%s", msg.profile_id, msg.file_path)
+        writer.close()
+
     async def read_extension(self, reader: asyncio.StreamReader) -> None:
         while True:
             try:
@@ -73,12 +148,48 @@ class Bridge:
             except asyncio.IncompleteReadError:
                 log.info("stdin closed; browser gone")
                 return
-            request_id = msg.request_id
+            if isinstance(msg, ProfileSnapshot):
+                await self._on_snapshot(msg)
+                continue
+            request_id = getattr(msg, "request_id", None)
             future = self.pending.get(request_id) if request_id else None
             if future and not future.done():
                 future.set_result(msg)
             else:
                 log.debug("unsolicited message from extension: %s", msg.type)
+
+    async def _on_snapshot(self, snapshot: ProfileSnapshot) -> None:
+        target = self.sync_targets.get(snapshot.profile_id)
+        if target is not None:
+            self._sync_to_file(target[0], snapshot)
+        await self._forward_to_debug(snapshot)
+
+    async def _forward_to_debug(self, snapshot: ProfileSnapshot) -> None:
+        frame = encode_frame(snapshot)
+        for writer in list(self.debug_subscribers.get(snapshot.profile_id, [])):
+            with contextlib.suppress(ConnectionError):
+                writer.write(frame)
+                await writer.drain()
+
+    def _sync_to_file(self, path: Path, snapshot: ProfileSnapshot) -> None:
+        try:
+            current = profileio.load(path)
+            merged, summary = reconcile.merge_snapshot(current, snapshot)
+            if current.model_dump() == merged.model_dump():
+                return
+            profileio.write_atomic(path, merged)
+        except (OSError, ValidationError, json.JSONDecodeError):
+            log.exception("sync failed for %s", path)
+            return
+        log.info(
+            "synced profile=%s file=%s +%d -%d group=%s tabs=%d",
+            snapshot.profile_id,
+            path.name,
+            summary.added,
+            summary.removed,
+            summary.group_changed,
+            len(merged.tabs),
+        )
 
 
 def _setup_logging() -> None:
@@ -103,6 +214,7 @@ async def amain() -> None:
     server = await asyncio.start_unix_server(bridge.handle_cli, path=str(sock_path))
     os.chmod(sock_path, 0o600)
     log.info("native host started; socket=%s", sock_path)
+    bridge.rearm()  # re-tell the extension to observe persisted sync targets
     try:
         async with server:
             await bridge.read_extension(reader)

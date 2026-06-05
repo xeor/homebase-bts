@@ -30,6 +30,11 @@ def host_sock() -> Path:
     return config_dir() / "host.sock"
 
 
+def sync_store() -> Path:
+    """Persisted host-side two-way sync targets (survive host/browser restarts)."""
+    return config_dir() / "sync.json"
+
+
 def log_dir() -> Path:
     return config_dir() / "logs"
 
