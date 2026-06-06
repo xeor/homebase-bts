@@ -8,9 +8,9 @@ import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 
-from browser_manager.models import Profile
+from homebase_bts.models import Profile
 
-FOLDER_CANDIDATES = (".browser-tabs.json", "browser-tabs.json", ".browser-manager.json")
+FOLDER_CANDIDATES = (".homebase-bts.json", "homebase-bts.json")
 
 
 def resolve(arg: str) -> Path:
@@ -36,7 +36,7 @@ def write_atomic(path: Path, profile: Profile, *, history: bool = True) -> None:
 
     if history and path.exists():
         stamp = datetime.now(UTC).strftime("%Y-%m-%dT%H-%M-%S.%fZ")
-        hist_dir = path.parent / ".browser-manager" / "history"
+        hist_dir = path.parent / ".homebase-bts" / "history"
         hist_dir.mkdir(parents=True, exist_ok=True)
         _write_bytes_atomic(hist_dir / f"{path.stem}.{stamp}{path.suffix}", path.read_bytes())
 

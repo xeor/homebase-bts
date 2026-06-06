@@ -13,7 +13,7 @@ from typing import Annotated, BinaryIO, Literal
 
 from pydantic import BaseModel, Field, TypeAdapter
 
-from browser_manager.models import Profile
+from homebase_bts.models import Profile
 
 
 class _Msg(BaseModel):

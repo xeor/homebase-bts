@@ -1,6 +1,6 @@
-from browser_manager.models import Profile
-from browser_manager.protocol import ProfileSnapshot, SnapshotGroup, SnapshotTab
-from browser_manager.reconcile import merge_snapshot
+from homebase_bts.models import Profile
+from homebase_bts.protocol import ProfileSnapshot, SnapshotGroup, SnapshotTab
+from homebase_bts.reconcile import merge_snapshot
 
 
 def _profile(**over) -> Profile:
@@ -90,10 +90,19 @@ def test_closed_tab_kept_when_delete_missing_false():
     }  # flights kept
 
 
-def test_closed_tab_removed_by_default():
-    # default is 1:1 (delete_missing=true)
+def test_closed_tab_kept_by_default():
     snap = _snap([SnapshotTab(browser_tab_id=1, url="https://maps.google.com/", index=0)])
     merged, summary = merge_snapshot(_profile(), snap)
+    assert summary.removed == 0
+    assert {t.url for t in merged.tabs} == {
+        "https://maps.google.com/",
+        "https://www.google.com/travel/flights",
+    }
+
+
+def test_closed_tab_removed_when_delete_missing_true():
+    snap = _snap([SnapshotTab(browser_tab_id=1, url="https://maps.google.com/", index=0)])
+    merged, summary = merge_snapshot(_profile(sync={"delete_missing": True}), snap)
     assert summary.removed == 1
     assert [t.url for t in merged.tabs] == ["https://maps.google.com/"]
 

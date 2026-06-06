@@ -15,9 +15,9 @@ import tempfile
 from pathlib import Path
 from typing import Any, cast
 
-from browser_manager.models import Profile
-from browser_manager.protocol import ProfileSnapshot, SnapshotTab
-from browser_manager.reconcile import ApplyResult, Plan, plan, result_from_plan
+from homebase_bts.models import Profile
+from homebase_bts.protocol import ProfileSnapshot, SnapshotTab
+from homebase_bts.reconcile import ApplyResult, Plan, plan, result_from_plan
 
 _Store = dict[str, dict[str, Any]]
 

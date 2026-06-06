@@ -1,6 +1,6 @@
 from typer.testing import CliRunner
 
-from browser_manager.cli import app
+from homebase_bts.cli import app
 
 
 def _profile(path):

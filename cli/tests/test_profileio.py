@@ -1,5 +1,5 @@
-from browser_manager.models import Profile
-from browser_manager.profileio import write_atomic
+from homebase_bts.models import Profile
+from homebase_bts.profileio import write_atomic
 
 
 def _profile(url: str) -> Profile:
@@ -13,6 +13,6 @@ def test_write_atomic_keeps_distinct_history_entries(tmp_path):
     write_atomic(path, _profile("https://example.com/2"))
     write_atomic(path, _profile("https://example.com/3"))
 
-    history = sorted((tmp_path / ".browser-manager" / "history").glob("profile.*.json"))
+    history = sorted((tmp_path / ".homebase-bts" / "history").glob("profile.*.json"))
     assert len(history) == 2
     assert len({p.name for p in history}) == 2

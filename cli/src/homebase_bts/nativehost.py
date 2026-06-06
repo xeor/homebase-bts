@@ -4,7 +4,7 @@ Launched by the browser, not the user. Bridges two channels:
 
   - native messaging: length-prefixed JSON frames on stdin/stdout to the
     extension (Chrome owns this process's lifecycle).
-  - a unix socket (config.host_sock()) that short-lived `browser-manager`
+  - a unix socket (config.host_sock()) that short-lived `homebase-bts`
     commands connect to.
 
 A request from the CLI is forwarded to the extension and the matching reply
@@ -26,8 +26,8 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from browser_manager import config, profileio, reconcile
-from browser_manager.protocol import (
+from homebase_bts import config, profileio, reconcile
+from homebase_bts.protocol import (
     EnsureResult,
     Message,
     ProfileSnapshot,
@@ -37,7 +37,7 @@ from browser_manager.protocol import (
     read_frame,
 )
 
-log = logging.getLogger("browser_manager.host")
+log = logging.getLogger("homebase_bts.host")
 
 REPLY_TIMEOUT = 30.0
 

@@ -10,12 +10,12 @@ from pathlib import Path
 
 import typer
 
-from browser_manager import __version__, config, installer, profileio
-from browser_manager.backends.local import LocalBackend
-from browser_manager.backends.native import HostUnavailable, NativeBackend
-from browser_manager.models import Profile, SyncMode
-from browser_manager.protocol import ProfileSnapshot, WatchProfile, recv_frame, send_frame
-from browser_manager.reconcile import ApplyResult
+from homebase_bts import __version__, config, installer, profileio
+from homebase_bts.backends.local import LocalBackend
+from homebase_bts.backends.native import HostUnavailable, NativeBackend
+from homebase_bts.models import Profile, SyncMode
+from homebase_bts.protocol import ProfileSnapshot, WatchProfile, recv_frame, send_frame
+from homebase_bts.reconcile import ApplyResult
 
 
 class BackendName(StrEnum):
@@ -144,7 +144,7 @@ def debug(profile: str = ProfileArg) -> None:
         sock.connect(str(config.host_sock()))
     except (FileNotFoundError, ConnectionRefusedError) as exc:
         raise typer.BadParameter(
-            "native host not reachable — is the browser running? run `browser-manager doctor`"
+            "native host not reachable — is the browser running? run `homebase-bts doctor`"
         ) from exc
 
     typer.echo(f"debug {prof.id!r} (group {_group_title(prof)!r}); Ctrl-C to stop")

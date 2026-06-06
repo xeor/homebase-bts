@@ -10,9 +10,9 @@ import contextlib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from browser_manager.models import GroupColor, MatchPolicy, Profile, TabSpec
-from browser_manager.protocol import ProfileSnapshot, SnapshotTab
-from browser_manager.urlnorm import normalize
+from homebase_bts.models import GroupColor, MatchPolicy, Profile, TabSpec
+from homebase_bts.protocol import ProfileSnapshot, SnapshotTab
+from homebase_bts.urlnorm import normalize
 
 
 @dataclass(frozen=True)

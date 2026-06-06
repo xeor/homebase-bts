@@ -1,10 +1,10 @@
-# browser-manager
+# homebase-bts
 
-Define browser tab-group profiles in files and apply them idempotently.
+Browser-tab-sync helper for Homebase.
 
 The JSON file is **desired state**, the browser is **actual state**, and
-`browser-manager` reconciles the two — like a small Kubernetes controller for
-your tabs. Full design in [`IDEA.md`](IDEA.md).
+`homebase-bts` reconciles the two — like a small Kubernetes controller for
+your tabs. Full design in [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
 First target: Chrome on macOS. Vivaldi best-effort. More browsers/OSes later.
 
@@ -40,18 +40,17 @@ A profile is a JSON file (see [`examples/vacation.json`](examples/vacation.json)
 ```
 
 ```bash
-browser-manager apply vacation.json     # reconcile browser to match the file
-browser-manager focus vacation.json     # focus existing group, create nothing
-browser-manager status vacation.json    # diff desired vs actual
-browser-manager export vacation.json    # write browser state back to the file
-browser-manager watch vacation.json     # keep file in sync with the browser
+homebase-bts apply vacation.json     # reconcile browser to match the file
+homebase-bts focus vacation.json     # focus existing group, create nothing
+homebase-bts status vacation.json    # diff desired vs actual
+homebase-bts export vacation.json    # write browser state back to the file
+homebase-bts watch vacation.json     # keep file in sync with the browser
 
-browser-manager apply .                 # resolve a profile from the folder
-browser-manager doctor                  # check host/extension/permissions
+homebase-bts apply .                 # resolve a profile from the folder
+homebase-bts doctor                  # check host/extension/permissions
 ```
 
-Folder mode looks for, in order: `.browser-tabs.json`, `browser-tabs.json`,
-`.browser-manager.json`.
+Folder mode looks for, in order: `.homebase-bts.json`, `homebase-bts.json`.
 
 Re-running is safe: existing tabs/groups are reused, never duplicated, and other
 tabs/windows are untouched. Tabs are never deleted from the file unless
@@ -62,15 +61,15 @@ tabs/windows are untouched. Tabs are never deleted from the file unless
 `apply` (and friends) take `--backend`:
 
 - `--backend local` (default): a file-backed **simulator** at
-  `~/.config/browser-manager/sim-browser.json`. No Chrome. Real, idempotent
+  `~/.config/homebase-bts/sim-browser.json`. No Chrome. Real, idempotent
   reconcile — good for testing the logic and the offline demo.
 - `--backend native`: the **real browser** via the extension and the native
   messaging host (see below). Only works while the browser is running.
 
 ```text
-$ browser-manager apply examples/vacation.json --backend local   # first run
+$ homebase-bts apply examples/vacation.json --backend local   # first run
   tabs:    0 existing, 2 created, 0 moved, 0 removed
-$ browser-manager apply examples/vacation.json --backend local   # idempotent
+$ homebase-bts apply examples/vacation.json --backend local   # idempotent
   tabs:    2 existing, 0 created, 0 moved, 0 removed
 ```
 
@@ -99,7 +98,7 @@ Why it works automatically:
 
 Notes:
 - Your daily browser is never touched — dev is fully self-contained under
-  `.dev-profile/`. Override the launched binary with `BM_DEV_BROWSER_BIN` if you
+  `.dev-profile/`. Override the launched binary with `HBTS_DEV_BROWSER_BIN` if you
   want a specific one.
 - `native-host install --browser <variant> --extension-id <id>` is the manual,
   machine-level form (for a real, non-dev browser later). `native-host uninstall`
@@ -121,12 +120,13 @@ mise run cli:run -- apply ../tmp/testing.json --backend native
 ```
 
 Add/remove/reorder tabs in the group, or rename it / change its colour — each
-change (debounced ~1s) is written to the file by the host. By default the file is
-a **1:1 mirror** of the group (`sync.delete_missing` defaults to `true`).
+change (debounced ~1s) is written to the file by the host. By default, closed
+browser tabs are kept in the file; set `sync.delete_missing: true` for a 1:1
+mirror of the group.
 
 It survives the MV3 service-worker lifecycle: the watch set is persisted in
 `storage.session` with top-level event listeners (a change wakes the worker), and
-the host persists sync targets to `~/.config/browser-manager/sync.json` and
+the host persists sync targets to `~/.config/homebase-bts/sync.json` and
 re-arms on restart — so sync resumes automatically after the worker/host are
 recycled, with no re-`apply`.
 
@@ -142,8 +142,8 @@ Merge rules:
 - Tabs are matched by their **managed URL** (the URL they were opened for), so
   redirects don't pollute the file or create phantom entries.
 - New tabs are added in browser order; group title/colour/collapsed sync back.
-- Closed tabs are removed unless `sync.delete_missing` is set `false`. Atomic
-  write + history under `.browser-manager/history/`.
+- Closed tabs are kept unless `sync.delete_missing` is explicitly `true`.
+  Atomic write + history under `.homebase-bts/history/`.
 
 Limitations (MVP): navigating an existing managed tab to a *new* site isn't
 captured (we pin to the opened URL to survive redirects); the redirect binding
@@ -153,11 +153,13 @@ may be re-added once after a restart.
 > Status: MVP 1–3. `apply --backend native` (idempotent group + meta + focus),
 > `focus` (focus an existing group, create nothing), and continuous two-way sync
 > work; `debug` is the read-only viewer. `--dry-run` is `local`-only;
-> `status`/`export` follow the plan in [`IDEA.md`](IDEA.md). `doctor` tells you
+> `status`/`export` follow the plan in [`ARCHITECTURE.md`](ARCHITECTURE.md).
+> `doctor` tells you
 > which piece is missing.
 
-Config, state, socket, sync targets and logs live under
-`~/.config/browser-manager/`.
+Config, state, sync targets and logs live under `~/.config/homebase-bts/`.
+The host socket is runtime-only: `HBTS_RUNTIME_DIR/homebase-bts/host.sock`,
+`$XDG_RUNTIME_DIR/homebase-bts/host.sock`, or the per-user temp fallback.
 
 ## Development
 
@@ -198,12 +200,12 @@ mise run ext:dev    # WXT launches Chrome with the dev build + HMR
 For a manual load: `mise run ext:build`, then in Chrome →
 `chrome://extensions` → enable Developer mode → "Load unpacked" →
 `extension/.output/chrome-mv3/`. Copy the extension ID into
-`browser-manager native-host install --extension-id <ID>`.
+`homebase-bts native-host install --extension-id <ID>`.
 
 ### Wire protocol
 
 `schema/*.json` is authoritative. Its Python mirror is
-`cli/src/browser_manager/protocol.py` and its TS mirror is
+`cli/src/homebase_bts/protocol.py` and its TS mirror is
 `extension/src/protocol.ts`. Change all three in the same commit.
 
 ## Testing
@@ -231,7 +233,7 @@ mise run cli:host                       # native messaging host (stdin/stdout)
 Direct equivalents (inside `cli/`, same venv, still no PATH install):
 
 ```bash
-cd cli && uv run browser-manager apply ../examples/vacation.json
+cd cli && uv run homebase-bts apply ../examples/vacation.json
 cd cli && uv run pytest -x --tb=short
 cd extension && npm run compile
 ```

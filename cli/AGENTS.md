@@ -33,7 +33,7 @@ backends/     Pluggable browser backends behind one interface
 
 ```
 uv sync
-uv run browser-manager --help
+uv run homebase-bts --help
 uv run pytest
 uv run ruff check . && uv run ruff format .
 uv run mypy

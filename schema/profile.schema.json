@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/xeor/browser-manager/schema/profile.schema.json",
-  "title": "BrowserManagerProfile",
+  "$id": "https://github.com/xeor/homebase-bts/schema/profile.schema.json",
+  "title": "HomebaseBtsProfile",
   "description": "Desired state for a browser tab-group profile.",
   "type": "object",
   "required": ["schema", "id", "tabs"],
@@ -59,7 +59,7 @@
       "additionalProperties": false,
       "properties": {
         "mode": { "type": "string", "enum": ["apply-only", "two-way", "manual"], "default": "two-way" },
-        "delete_missing": { "type": "boolean", "default": true },
+        "delete_missing": { "type": "boolean", "default": false },
         "adopt_existing": { "type": "boolean", "default": true },
         "match": {
           "type": "string",

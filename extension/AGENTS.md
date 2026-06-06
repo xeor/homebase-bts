@@ -22,7 +22,7 @@ src/observer.ts             Two-way sync: watch managed group, debounce, snapsho
   browser and streams snapshots. All decisions are made by the CLI/host.
 - `src/protocol.ts` mirrors `schema/native-messaging.schema.json`. Keep both
   sides (and `cli/.../protocol.py`) in sync in one commit.
-- Native host name is `com.xeor.browser_manager` (see `wxt.config.ts`).
+- Native host name is `nu.boa.homebase_bts` (see `wxt.config.ts`).
 - Only act on the managed group; never touch other tabs/windows/groups.
 - Debounce snapshots (~1000 ms); never send on every raw event.
 

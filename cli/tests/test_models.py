@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from browser_manager.models import Profile
+from homebase_bts.models import Profile
 
 EXAMPLE = Path(__file__).resolve().parents[2] / "examples" / "vacation.json"
 
@@ -21,6 +21,7 @@ def test_example_profile_parses():
 def test_defaults_applied():
     p = Profile.model_validate({"schema": 1, "id": "x", "tabs": [{"url": "https://a.b"}]})
     assert p.sync.mode.value == "two-way"
+    assert p.sync.delete_missing is False
     assert p.browser.strategy.value == "tab-group"
 
 

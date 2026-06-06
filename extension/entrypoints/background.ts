@@ -4,7 +4,7 @@ import { ensureConnected, setHandler } from "../src/native";
 import { addWatch, removeWatch, scheduleSnapshot } from "../src/observer";
 import { ensure, focus } from "../src/reconcile";
 
-const KEEPALIVE_ALARM = "browser-manager-keepalive";
+const KEEPALIVE_ALARM = "homebase-bts-keepalive";
 
 export default defineBackground(() => {
   setHandler(async (msg: HostMessage, reply) => {

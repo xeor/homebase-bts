@@ -6,8 +6,8 @@ control native tab groups (title/color/collapsed/membership).
 
 from __future__ import annotations
 
-from browser_manager.models import Profile
-from browser_manager.protocol import EnsureResult, ProfileSnapshot
+from homebase_bts.models import Profile
+from homebase_bts.protocol import EnsureResult, ProfileSnapshot
 
 
 class MacOSAutomationBackend:

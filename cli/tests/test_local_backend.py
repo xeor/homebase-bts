@@ -1,8 +1,8 @@
 from pathlib import Path
 
-from browser_manager.backends.local import LocalBackend
-from browser_manager.models import Profile
-from browser_manager.reconcile import plan
+from homebase_bts.backends.local import LocalBackend
+from homebase_bts.models import Profile
+from homebase_bts.reconcile import plan
 
 
 def _profile() -> Profile:

@@ -1,11 +1,11 @@
-# browser-manager — Agent Instructions
+# homebase-bts — Agent Instructions
 
 Parent `../AGENTS.md` applies. This file adds project-specific rules.
 
 ## What this is
 
 File-as-desired-state controller for browser tab groups. The JSON profile is
-desired state, the browser is actual state, `browser-manager` reconciles them.
+desired state, the browser is actual state, `homebase-bts` reconciles them.
 See `IDEA.md` for the full design.
 
 ## Layout
@@ -19,7 +19,7 @@ examples/    Sample profile files
 
 Both `cli/` and `extension/` have their own `AGENTS.md`. Keep the wire protocol
 and profile format in `schema/` authoritative — mirror, never fork, those types
-in `cli/src/browser_manager/protocol.py` and `extension/src/protocol.ts`.
+in `cli/src/homebase_bts/protocol.py` and `extension/src/protocol.ts`.
 
 ## Architecture rules
 

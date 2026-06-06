@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from browser_manager import installer
+from homebase_bts import installer
 
 
 def test_install_writes_single_manifest(tmp_path: Path):
@@ -14,7 +14,7 @@ def test_install_writes_single_manifest(tmp_path: Path):
     assert manifest["name"] == installer.HOST_NAME
     assert manifest["type"] == "stdio"
     assert manifest["allowed_origins"] == ["chrome-extension://abcdefghijklmnop/"]
-    assert manifest["path"].endswith("browser-manager-host")
+    assert manifest["path"].endswith("homebase-bts-host")
 
 
 def test_install_requires_target():

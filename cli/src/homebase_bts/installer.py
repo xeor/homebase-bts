@@ -18,9 +18,9 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
-from browser_manager import config
+from homebase_bts import config
 
-HOST_NAME = "com.xeor.browser_manager"
+HOST_NAME = "nu.boa.homebase_bts"
 
 
 class Browser(StrEnum):
@@ -77,17 +77,17 @@ def extension_id_for_path(path: Path) -> str:
 
 
 def host_executable() -> Path:
-    """Absolute path to the browser-manager-host console script."""
-    found = shutil.which("browser-manager-host")
+    """Absolute path to the homebase-bts-host console script."""
+    found = shutil.which("homebase-bts-host")
     if found:
         return Path(found)
-    return Path(sysconfig.get_path("scripts")) / "browser-manager-host"
+    return Path(sysconfig.get_path("scripts")) / "homebase-bts-host"
 
 
 def _manifest(extension_id: str) -> dict[str, object]:
     return {
         "name": HOST_NAME,
-        "description": "browser-manager native messaging host",
+        "description": "homebase-bts native messaging host",
         "path": str(host_executable()),
         "type": "stdio",
         "allowed_origins": [f"chrome-extension://{extension_id}/"],
@@ -132,7 +132,7 @@ def doctor() -> list[Check]:
     checks.append(Check("host executable", exe.exists(), str(exe)))
 
     locations = [d / f"{HOST_NAME}.json" for d in all_manifest_dirs()]
-    dev_profile = os.environ.get("BM_DEV_PROFILE")
+    dev_profile = os.environ.get("HBTS_DEV_PROFILE")
     if dev_profile:
         locations.insert(0, Path(dev_profile) / "NativeMessagingHosts" / f"{HOST_NAME}.json")
     present = [p for p in locations if p.exists()]

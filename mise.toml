@@ -10,7 +10,7 @@ experimental = true
 
 [env]
 # Persistent dev browser profile (holds the dev native-messaging manifest).
-BM_DEV_PROFILE = "{{config_root}}/.dev-profile"
+HBTS_DEV_PROFILE = "{{config_root}}/.dev-profile"
 
 # --- CLI (Python / uv) -------------------------------------------------------
 
@@ -20,16 +20,16 @@ dir = "cli"
 run = "uv sync"
 
 [tasks."cli:run"]
-description = "Run the browser-manager CLI from the dev venv (args after --)"
+description = "Run the homebase-bts CLI from the dev venv (args after --)"
 dir = "cli"
 depends = ["cli:sync"]
-run = "uv run browser-manager"
+run = "uv run homebase-bts"
 
 [tasks."cli:host"]
 description = "Run the native messaging host from the dev venv"
 dir = "cli"
 depends = ["cli:sync"]
-run = "uv run browser-manager-host"
+run = "uv run homebase-bts-host"
 
 [tasks."cli:test"]
 description = "Run CLI tests"
@@ -73,7 +73,7 @@ run = "npm install"
 description = "Install native host manifest into the dev profile (auto extension ID)"
 dir = "cli"
 depends = ["cli:sync"]
-run = '''uv run browser-manager native-host install-dev \
+run = '''uv run homebase-bts native-host install-dev \
   --extension-dir "$MISE_PROJECT_ROOT/extension/.output/chrome-mv3-dev" \
   --manifest-dir "$MISE_PROJECT_ROOT/.dev-profile/NativeMessagingHosts"'''
 

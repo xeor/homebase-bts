@@ -1,6 +1,6 @@
 {
-  "name": "browser-manager-extension",
-  "description": "Native tab-group controller for browser-manager.",
+  "name": "homebase-bts-extension",
+  "description": "Browser-tab-sync helper for Homebase.",
   "private": true,
   "version": "0.0.1",
   "type": "module",

@@ -78,7 +78,7 @@ class TabSpec(_Model):
 
 class SyncSpec(_Model):
     mode: SyncMode = SyncMode.two_way
-    delete_missing: bool = True  # default: file is a 1:1 mirror of the group
+    delete_missing: bool = False
     adopt_existing: bool = True
     match: MatchPolicy = MatchPolicy.normalized_url
 

@@ -1,5 +1,5 @@
 import { browser, type Browser } from "wxt/browser";
-import type { ExtensionMessage, HostMessage } from "./protocol";
+import { validateHostMessage, type ExtensionMessage, type HostMessage } from "./protocol";
 
 declare const __NATIVE_HOST__: string;
 
@@ -22,19 +22,32 @@ export function ensureConnected(): void {
   try {
     port = browser.runtime.connectNative(__NATIVE_HOST__);
   } catch (err) {
-    console.warn("[browser-manager] connectNative threw:", err);
+    console.warn("[homebase-bts] connectNative threw:", err);
     port = null;
     return;
   }
-  console.info("[browser-manager] connected to native host", __NATIVE_HOST__);
+  console.info("[homebase-bts] connected to native host", __NATIVE_HOST__);
 
   port.onMessage.addListener((raw) => {
     const current = port;
-    handler?.(raw as HostMessage, (msg) => current?.postMessage(msg));
+    const parsed = validateHostMessage(raw);
+    if (!parsed.ok) {
+      console.warn("[homebase-bts] rejected native host message:", parsed.error);
+      if (parsed.request_id) {
+        current?.postMessage({
+          type: "ensure_result",
+          request_id: parsed.request_id,
+          ok: false,
+          error: `invalid native host message: ${parsed.error}`,
+        });
+      }
+      return;
+    }
+    handler?.(parsed.message, (msg) => current?.postMessage(msg));
   });
 
   port.onDisconnect.addListener(() => {
-    console.warn("[browser-manager] native host disconnected:", browser.runtime.lastError?.message);
+    console.warn("[homebase-bts] native host disconnected:", browser.runtime.lastError?.message);
     port = null;
   });
 }
@@ -47,7 +60,7 @@ export function postToHost(msg: ExtensionMessage): boolean {
     port.postMessage(msg);
     return true;
   } catch (err) {
-    console.warn("[browser-manager] postToHost failed:", err);
+    console.warn("[homebase-bts] postToHost failed:", err);
     return false;
   }
 }

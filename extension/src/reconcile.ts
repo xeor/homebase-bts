@@ -13,6 +13,10 @@ import { sameUrl } from "./urlnorm";
 // here we make the managed tab group match the desired profile, idempotently,
 // without touching other tabs/windows/groups.
 
+type GroupResolveResult =
+  | { ok: true; group?: Browser.tabGroups.TabGroup }
+  | { ok: false; error: string };
+
 export async function ensure(req: EnsureProfile): Promise<EnsureResult> {
   const { profile } = req;
   const groupTitle = profile.group?.title ?? profile.title ?? profile.id;
@@ -20,7 +24,11 @@ export async function ensure(req: EnsureProfile): Promise<EnsureResult> {
   const win = await browser.windows.getCurrent();
   const windowId = win.id!;
 
-  let group = await resolveGroup(profile.id, groupTitle, windowId);
+  const resolved = await resolveGroup(profile.id, groupTitle, windowId);
+  if (!resolved.ok) {
+    console.warn("[homebase-bts]", resolved.error);
+  }
+  let group = resolved.ok ? resolved.group : undefined;
   let groupCreated = false;
   let created = 0;
   let existing = 0;
@@ -133,17 +141,17 @@ function pickFocusTarget(
 
 export async function focus(req: FocusProfile): Promise<EnsureResult> {
   const win = await browser.windows.getCurrent();
-  const group = await resolveGroup(req.profile_id, req.group_title, win.id!);
-  if (!group) {
+  const resolved = await resolveGroup(req.profile_id, req.group_title, win.id!);
+  if (!resolved.ok || !resolved.group) {
     return {
       type: "ensure_result",
       request_id: req.request_id,
       ok: false,
-      error: `group not found: ${req.group_title}`,
+      error: resolved.ok ? `group not found: ${req.group_title}` : resolved.error,
     };
   }
   const binding = await loadBinding(req.profile_id);
-  const focused = await focusGroup(group.id, req.focus, binding);
+  const focused = await focusGroup(resolved.group.id, req.focus, binding);
   return { type: "ensure_result", request_id: req.request_id, ok: true, focused };
 }
 
@@ -151,15 +159,19 @@ async function resolveGroup(
   profileId: string,
   title: string,
   windowId: number,
-): Promise<Browser.tabGroups.TabGroup | undefined> {
+): Promise<GroupResolveResult> {
   const boundGroupId = await loadGroupBinding(profileId);
   if (boundGroupId !== undefined) {
     try {
       const group = await browser.tabGroups.get(boundGroupId);
-      if (group.title === title) return group;
+      if (group.title === title) return { ok: true, group };
     } catch {
       // Session-local ids disappear when Chrome recycles the group.
     }
   }
-  return (await browser.tabGroups.query({ title, windowId }))[0];
+  const matches = await browser.tabGroups.query({ title, windowId });
+  if (matches.length > 1) {
+    return { ok: false, error: `ambiguous group title: ${title}` };
+  }
+  return { ok: true, group: matches[0] };
 }

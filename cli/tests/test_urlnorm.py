@@ -1,4 +1,4 @@
-from browser_manager.urlnorm import NormalizePolicy, normalize, same
+from homebase_bts.urlnorm import NormalizePolicy, normalize, same
 
 
 def test_strips_tracking_params():

@@ -6,10 +6,10 @@ from pathlib import Path
 
 import pytest
 
-from browser_manager import config
-from browser_manager.models import Profile
-from browser_manager.nativehost import Bridge
-from browser_manager.protocol import (
+from homebase_bts import config
+from homebase_bts.models import Profile
+from homebase_bts.nativehost import Bridge
+from homebase_bts.protocol import (
     MAX_FRAME_BYTES,
     EnsureProfile,
     EnsureResult,

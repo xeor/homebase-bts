@@ -1,7 +1,7 @@
 [project]
-name = "browser-manager"
+name = "homebase-bts"
 version = "0.0.1"
-description = "File-as-desired-state controller for browser tab groups."
+description = "Browser-tab-sync helper for Homebase."
 requires-python = ">=3.11"
 dependencies = [
     "typer>=0.15",
@@ -9,15 +9,15 @@ dependencies = [
 ]
 
 [project.scripts]
-browser-manager = "browser_manager.cli:app"
-browser-manager-host = "browser_manager.nativehost:main"
+homebase-bts = "homebase_bts.cli:app"
+homebase-bts-host = "homebase_bts.nativehost:main"
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/browser_manager"]
+packages = ["src/homebase_bts"]
 
 [dependency-groups]
 dev = [
@@ -39,4 +39,4 @@ testpaths = ["tests"]
 
 [tool.mypy]
 strict = true
-packages = ["browser_manager"]
+packages = ["homebase_bts"]

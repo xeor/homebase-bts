@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import os
+import tempfile
 from pathlib import Path
 
 
 def config_dir() -> Path:
     base = os.environ.get("XDG_CONFIG_HOME")
     root = Path(base) if base else Path.home() / ".config"
-    return root / "browser-manager"
+    return root / "homebase-bts"
 
 
 def config_file() -> Path:
@@ -25,9 +26,20 @@ def sim_store() -> Path:
     return config_dir() / "sim-browser.json"
 
 
+def runtime_dir() -> Path:
+    """Private runtime dir for ephemeral IPC state."""
+    override = os.environ.get("HBTS_RUNTIME_DIR")
+    if override:
+        return Path(override) / "homebase-bts"
+    xdg = os.environ.get("XDG_RUNTIME_DIR")
+    if xdg:
+        return Path(xdg) / "homebase-bts"
+    return Path(tempfile.gettempdir()) / f"homebase-bts-{os.getuid()}"
+
+
 def host_sock() -> Path:
     """Unix socket the native host listens on for ad-hoc CLI commands."""
-    return config_dir() / "host.sock"
+    return runtime_dir() / "host.sock"
 
 
 def sync_store() -> Path:
@@ -40,9 +52,11 @@ def log_dir() -> Path:
 
 
 def log_file() -> Path:
-    return log_dir() / "browser-manager.log"
+    return log_dir() / "homebase-bts.log"
 
 
 def ensure_dirs() -> None:
     config_dir().mkdir(parents=True, exist_ok=True)
     log_dir().mkdir(parents=True, exist_ok=True)
+    runtime_dir().mkdir(parents=True, exist_ok=True, mode=0o700)
+    runtime_dir().chmod(0o700)

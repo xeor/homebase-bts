@@ -34,7 +34,7 @@ export async function addWatch(profileId: string, title: string): Promise<void> 
     groupId: watched[profileId]?.groupId ?? (await loadGroupBinding(profileId)),
   };
   await setWatched(watched);
-  console.info("[browser-manager] watching", profileId, title);
+  console.info("[homebase-bts] watching", profileId, title);
   scheduleSnapshot();
 }
 
@@ -75,7 +75,17 @@ async function snapshotProfile(profileId: string, info: WatchInfo): Promise<numb
       group = undefined;
     }
   }
-  if (!group) group = (await browser.tabGroups.query({ title: info.title }))[0];
+  if (!group) {
+    const matches = await browser.tabGroups.query({ title: info.title });
+    if (matches.length > 1) {
+      console.warn(
+        "[homebase-bts] ambiguous watched group title; snapshot skipped:",
+        info.title,
+      );
+      return undefined;
+    }
+    group = matches[0];
+  }
   if (!group) return undefined;
 
   const tabs = await browser.tabs.query({ groupId: group.id });

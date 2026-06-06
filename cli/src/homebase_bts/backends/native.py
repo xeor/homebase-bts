@@ -1,6 +1,6 @@
 """Native backend: talks to the Chrome-owned host over a unix socket.
 
-The host (browser-manager-host) is spawned by Chrome when the extension
+The host (homebase-bts-host) is spawned by Chrome when the extension
 connects, and listens on config.host_sock(). This backend sends one request,
 reads one reply, and exits — fully ad-hoc, no daemon to maintain.
 """
@@ -11,8 +11,8 @@ import socket
 import uuid
 from pathlib import Path
 
-from browser_manager.models import Profile
-from browser_manager.protocol import (
+from homebase_bts.models import Profile
+from homebase_bts.protocol import (
     EnsureProfile,
     EnsureResult,
     FocusProfile,
@@ -21,7 +21,7 @@ from browser_manager.protocol import (
     recv_frame,
     send_frame,
 )
-from browser_manager.reconcile import ApplyResult
+from homebase_bts.reconcile import ApplyResult
 
 
 class HostUnavailable(RuntimeError):
@@ -44,7 +44,7 @@ class NativeBackend:
         except (FileNotFoundError, ConnectionRefusedError) as exc:
             raise HostUnavailable(
                 "native host not reachable — is the browser running with the "
-                "extension loaded? run `browser-manager doctor`"
+                "extension loaded? run `homebase-bts doctor`"
             ) from exc
         return sock
 

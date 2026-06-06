@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/xeor/browser-manager/schema/native-messaging.schema.json",
-  "title": "BrowserManagerNativeMessages",
-  "description": "Wire protocol between the Python native host and the extension. Mirrored in cli/src/browser_manager/protocol.py and extension/src/protocol.ts.",
+  "$id": "https://github.com/xeor/homebase-bts/schema/native-messaging.schema.json",
+  "title": "HomebaseBtsNativeMessages",
+  "description": "Wire protocol between the Python native host and the extension. Mirrored in cli/src/homebase_bts/protocol.py and extension/src/protocol.ts.",
   "oneOf": [
     { "$ref": "#/$defs/ensure_profile" },
     { "$ref": "#/$defs/focus_profile" },

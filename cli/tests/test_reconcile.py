@@ -1,6 +1,6 @@
-from browser_manager.models import Profile
-from browser_manager.protocol import ProfileSnapshot, SnapshotTab
-from browser_manager.reconcile import plan
+from homebase_bts.models import Profile
+from homebase_bts.protocol import ProfileSnapshot, SnapshotTab
+from homebase_bts.reconcile import plan
 
 
 def _profile(**over) -> Profile:
