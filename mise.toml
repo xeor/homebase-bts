@@ -74,7 +74,7 @@ description = "Install native host manifest into the dev profile (auto extension
 dir = "cli"
 depends = ["cli:sync"]
 run = '''uv run browser-manager native-host install-dev \
-  --extension-dir "$MISE_PROJECT_ROOT/extension/.output/chrome-mv3" \
+  --extension-dir "$MISE_PROJECT_ROOT/extension/.output/chrome-mv3-dev" \
   --manifest-dir "$MISE_PROJECT_ROOT/.dev-profile/NativeMessagingHosts"'''
 
 [tasks."ext:dev"]
